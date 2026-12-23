@@ -3,6 +3,7 @@ import { packHint } from '../lib/pricing';
 import { STATUS_COLOR, STATUS_LABEL, STATUS_SHORT } from '../lib/status';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { OrderStatus } from '../types';
 
 export { STATUS_FLOW, STATUS_LABEL } from '../lib/status';
@@ -13,24 +14,38 @@ export function StatusBadge({ status, short = false }: { status: OrderStatus; sh
   return <span className="chip" style={{ background: c.bg, color: c.fg }}>{short ? STATUS_SHORT[status] : STATUS_LABEL[status]}</span>;
 }
 
-export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+/**
+ * Modal tipo hoja/tarjeta. Se dibuja en <body> (portal) para que ningún contenedor animado lo recorte,
+ * ocupa el alto útil del celular (100dvh menos márgenes) con scroll propio, y queda sobre la barra inferior.
+ * `footer` = acciones fijas al pie de la tarjeta (ej. botón Guardar), siempre visibles.
+ */
+export function Modal({ open, onClose, title, children, footer }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode;
+}) {
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; // la página de fondo no se mueve mientras está abierto
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; };
   }, [open, onClose]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-brand-navy/40 backdrop-blur-sm animate-fade-up" onClick={onClose}>
-      <div className="card w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-b-none sm:rounded-2xl p-5 pb-safe" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
-        <div className="flex items-center justify-between mb-3">
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-brand-navy/45 backdrop-blur-sm px-3 animate-fade-up"
+      style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}
+      onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        className="card w-full max-w-md flex flex-col overflow-hidden max-h-[calc(100vh-5.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-5.5rem)]">
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-slate-100 shrink-0">
           <h3 className="section-title">{title}</h3>
           <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100" aria-label="Cerrar"><X size={20} /></button>
         </div>
-        {children}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+        {footer && <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

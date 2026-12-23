@@ -68,7 +68,13 @@ function ResultForm({ initial, onClose, notify }: { initial: ResultCase; onClose
     onClose();
   };
   return (
-    <Modal open onClose={onClose} title={initial.title ? 'Editar caso' : 'Nuevo caso'}>
+    <Modal open onClose={onClose} title={initial.title ? 'Editar caso' : 'Nuevo caso'}
+      footer={(
+        <>
+          {!valid && <p className="text-[11px] text-center text-slate-500 mb-2">Falta: {[!r.before && 'foto ANTES', !r.after && 'foto DESPUÉS', r.title.trim().length < 2 && 'nombre de la zapatilla'].filter(Boolean).join(', ')}.</p>}
+          <button className="btn-primary w-full" disabled={!valid} onClick={save}><Check size={18} /> Guardar caso</button>
+        </>
+      )}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
           <ImageField label="Foto ANTES" value={r.before} onChange={(v) => setR({ ...r, before: v })} onError={(m) => notify(m, 'error')}
@@ -96,14 +102,22 @@ function ResultForm({ initial, onClose, notify }: { initial: ResultCase; onClose
           </div>
         </div>
         <div>
-          <p className="label">Extras aplicados</p>
-          <div className="flex flex-wrap gap-1.5">
+          <p className="label flex items-center justify-between">
+            Extras aplicados
+            <span className={`text-xs font-bold ${r.extras.length ? 'text-[#8a6200]' : 'text-slate-400'}`}>{r.extras.length ? `${r.extras.length} seleccionado${r.extras.length > 1 ? 's' : ''}` : 'Ninguno'}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
             {EXTRA_IDS.map((e) => {
               const on = r.extras.includes(e);
               return (
                 <button key={e} type="button" onClick={() => toggleExtra(e)} aria-pressed={on}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${on ? 'bg-brand-amber border-brand-amber text-brand-navy' : 'bg-white border-slate-200 text-slate-600'}`}>
-                  {on && <Check size={12} strokeWidth={3} />} {EXTRAS[e].name}
+                  className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition active:scale-95 ${on
+                    ? 'bg-brand-amber border-brand-amber text-brand-navy shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-600'}`}>
+                  <span className={`w-4 h-4 rounded-full grid place-items-center shrink-0 ${on ? 'bg-brand-navy text-white' : 'border-2 border-slate-300'}`}>
+                    {on && <Check size={10} strokeWidth={3.5} />}
+                  </span>
+                  {EXTRAS[e].name}
                 </button>
               );
             })}
@@ -113,8 +127,6 @@ function ResultForm({ initial, onClose, notify }: { initial: ResultCase; onClose
           Visible para clientes
           <input type="checkbox" className="w-5 h-5 accent-[#1B6EC2]" checked={r.visible} onChange={(e) => setR({ ...r, visible: e.target.checked })} />
         </label>
-        <button className="btn-primary w-full" disabled={!valid} onClick={save}><Check size={18} /> Guardar caso</button>
-        {!valid && <p className="text-[11px] text-center text-slate-400">Sube ambas fotos y escribe el nombre de la zapatilla.</p>}
       </div>
     </Modal>
   );

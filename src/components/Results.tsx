@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Maximize2, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ResultCase } from '../types';
 import { EXTRAS, MATERIALS, SERVICES } from '../lib/catalog';
 import { formatCLP } from '../lib/format';
@@ -79,8 +80,8 @@ export function PhotoLightbox({ item, onClose }: { item: ResultCase; onClose: ()
     return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; };
   }, [onClose]);
   const src = side === 'before' ? item.before : item.after;
-  return (
-    <div className="fixed inset-0 z-[70] bg-[#06192c] flex flex-col animate-fade-up" role="dialog" aria-modal="true" aria-label={`Foto completa: ${item.title}`}
+  return createPortal(
+    <div className="fixed inset-0 z-[90] bg-[#06192c] flex flex-col animate-fade-up" role="dialog" aria-modal="true" aria-label={`Foto completa: ${item.title}`}
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex items-center justify-between gap-2 px-4 py-3 text-white">
         <div className="min-w-0">
@@ -103,7 +104,8 @@ export function PhotoLightbox({ item, onClose }: { item: ResultCase; onClose: ()
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
