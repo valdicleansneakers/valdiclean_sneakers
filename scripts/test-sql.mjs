@@ -1,0 +1,107 @@
+// Prueba supabase/schema.sql en un Postgres embebido (PGlite), simulando los roles de Supabase.
+// Uso: npm run test:sql
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+const db = new PGlite();
+process.on('unhandledRejection', (e) => { console.log('ERROR:', e.message, e.where ?? ''); process.exit(1); });
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+let fail = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) fail++; };
+const expectErr = async (fn, re, msg) => { try { await fn(); ok(false, msg + ' (no lanzó error)'); } catch (e) { ok(re.test(e.message), `${msg} → "${e.message}"`); } };
+
+// --- prelude: simula Supabase (roles y auth.uid) ---
+await db.exec(`
+  do $$ begin create role anon nologin; exception when others then null; end $$;
+  do $$ begin create role authenticated nologin; exception when others then null; end $$;
+  create schema if not exists auth;
+  create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  grant usage on schema auth, public to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+`);
+await db.exec(readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8'));
+await db.exec(`grant select, insert, update, delete on vc_orders, vc_customers, vc_config, vc_owners to authenticated;`);
+console.log('schema.sql ejecutado (2 veces para probar que se puede re-ejecutar)');
+await db.exec(readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8'));
+
+// --- configuración: lun-sáb 17:00–20:00, domingo cerrado; tope 2 pares en recepción del lunes ---
+const blk = (s, e, cap) => ({ id: 'b' + s, start: s, end: e, ...(cap ? { capacity: cap } : {}) });
+const weekly = Array.from({ length: 7 }, (_, d) => ({ open: d !== 0, reception: d ? [blk('17:00', '20:00')] : [], delivery: d ? [blk('17:00', '20:00')] : [], defaultPoint: 'Centro (Plaza de la República)' }));
+const settings = { adminPin: '1234', dailyCapacity: 5, weekly, overrides: {}, blockCapacityUnit: 'pares', publicUrl: '' };
+await q(`insert into vc_config(key, data) values ('settings', $1), ('results', '[]'), ('orderSeq', '{}')`, [settings]);
+
+// fechas futuras fijas (lunes 2027-01-04 → T martes 05, entrega miércoles 06)
+const S = '17:00 – 20:00';
+const order = (n, extra = {}) => ({
+  cleaningDate: '2027-01-05', receptionDate: '2027-01-04', deliveryDate: '2027-01-06',
+  receptionSlot: S, deliverySlot: S, receptionPoint: 'Centro (Plaza de la República)', deliveryPoint: 'Centro (Plaza de la República)',
+  pairs: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, service: 'estandar', extras: [], note: '', basePrice: 10000, extrasPrice: 0, price: 10000, freeApplied: false })),
+  subtotal: n * 10000, discount: 0, packDiscount: 0, total: n * 10000, ...extra,
+});
+const create = async (o, c, role = 'anon') => {
+  await db.exec(`set role ${role}`);
+  try { return (await q(`select vc_create_order($1, $2) r`, [o, c]))[0].r; } finally { await db.exec('reset role'); }
+};
+
+// 1) anon NO puede leer tablas
+await db.exec('set role anon');
+await expectErr(() => q('select * from vc_orders'), /permission denied/, 'anon no puede leer vc_orders');
+await expectErr(() => q('select * from vc_customers'), /permission denied/, 'anon no puede leer vc_customers');
+await db.exec('reset role');
+
+// 2) reservas y cupos (5 pares/día)
+const r1 = await create(order(3), { name: 'Ana Pérez', phone: '56911111111', instagram: '@ana.p' });
+ok(r1.order.id === `VC-${new Date().getFullYear()}-0001` && r1.order.status === 'agendado', `1ª reserva → ${r1.order.id}, estado ${r1.order.status}`);
+ok(r1.order.statusHistory?.length === 1, 'statusHistory inicial con fecha/hora');
+const r2 = await create(order(2), { name: 'Luis Soto', phone: '', instagram: '@luis.s' });
+ok(r2.order.id.endsWith('-0002') && r2.order.phone === '' && r2.order.instagram === '@luis.s', `2ª reserva sólo con Instagram → ${r2.order.id}`);
+await expectErr(() => create(order(1), { name: 'X', phone: '56922222222', instagram: '' }), /cupos suficientes/, 'día lleno (5/5) rechaza la 3ª reserva');
+
+// 3) tope por bloque (2 pares en la recepción del lunes 2027-01-11)
+const s2 = { ...settings, overrides: { '2027-01-11': { closed: false, reception: [blk('17:00', '20:00', 2)] } } };
+await q(`update vc_config set data = $1 where key = 'settings'`, [s2]);
+const o2 = (n) => order(n, { receptionDate: '2027-01-11', cleaningDate: '2027-01-12', deliveryDate: '2027-01-13' });
+await create(o2(2), { name: 'B', phone: '56933333333', instagram: '' });
+await expectErr(() => create(o2(1), { name: 'C', phone: '56944444444', instagram: '' }), /ya está lleno/, 'bloque con tope 2 pares rechaza un 3er par');
+
+// 4) excepción "día libre" y bloque inexistente
+const s3 = { ...s2, overrides: { ...s2.overrides, '2027-01-19': { closed: true } } };
+await q(`update vc_config set data = $1 where key = 'settings'`, [s3]);
+await expectErr(() => create(order(1, { receptionDate: '2027-01-18', cleaningDate: '2027-01-19', deliveryDate: '2027-01-20' }), { name: 'D', phone: '56955555555' }), /no hay limpieza/, 'día libre (excepción) no acepta limpieza');
+await expectErr(() => create(order(1, { receptionDate: '2027-01-25', cleaningDate: '2027-01-26', deliveryDate: '2027-01-27', receptionSlot: '09:00 – 12:00' }), { name: 'E', phone: '56966666666' }), /recepción ya no está disponible/, 'bloque de recepción que no existe');
+await expectErr(() => create(order(1, { receptionDate: '2020-01-06', cleaningDate: '2020-01-07', deliveryDate: '2020-01-08' }), { name: 'F', phone: '56977777777' }), /ya pasó/, 'fecha pasada');
+
+// 5) fidelidad: sin crédito → error; con crédito → descuenta y registra canje
+await expectErr(() => create(order(1, { receptionDate: '2027-02-01', cleaningDate: '2027-02-02', deliveryDate: '2027-02-03', discount: 10000, total: 0 }), { name: 'Ana', phone: '56911111111' }), /No tienes una limpieza gratis/, 'canje sin crédito rechazado');
+await q(`update vc_customers set data = jsonb_set(data, '{freeCredits}', '1') where phone = '56911111111'`);
+const r5 = await create(order(1, { receptionDate: '2027-02-01', cleaningDate: '2027-02-02', deliveryDate: '2027-02-03', discount: 10000, total: 0 }), { name: 'Ana', phone: '56911111111' });
+const ana = (await q(`select data from vc_customers where phone = '56911111111'`))[0].data;
+ok(ana.freeCredits === 0 && ana.redemptions.at(-1).orderId === r5.order.id, `canje 5º pedido: crédito 1→0 y canje registrado en ${r5.order.id}`);
+ok(r5.customer.name === 'Ana' && r5.customer.phone === '', 'la respuesta pública no expone el teléfono');
+
+// 6) seguimiento público
+await db.exec('set role anon');
+const t1 = (await q(`select vc_track('${r1.order.id}') r`))[0].r;
+ok(t1.length === 1 && t1[0].firstName === 'Ana' && !('phone' in t1[0]) && !('instagram' in t1[0]) && !('paid' in t1[0]), 'vc_track por N° de orden (sin teléfono/Instagram/pago)');
+ok((await q(`select vc_track('9 1111 1111') r`))[0].r.length === 2, 'vc_track por WhatsApp (9 dígitos con espacios)');
+ok((await q(`select vc_track('@Luis.S') r`))[0].r.length === 1, 'vc_track por @instagram (mayúsculas)');
+ok((await q(`select vc_track('ab') r`))[0].r.length === 0, 'vc_track ignora búsquedas muy cortas');
+const pc = (await q(`select vc_public_config() r`))[0].r;
+ok(!('adminPin' in pc.settings) && pc.usage.days['2027-01-05'] === 5 && pc.usage.blocks[`2027-01-04|reception|${S}`].pares === 5, 'vc_public_config: sin PIN y con cupos usados (5 pares el 05-ene)');
+const card = (await q(`select vc_customer_card('', '@luis.s') r`))[0].r;
+ok(card.name === 'Luis' && card.stamps === 0, 'vc_customer_card por Instagram (sólo primer nombre)');
+await db.exec('reset role');
+
+// 7) dueño autenticado vs. usuario autenticado que no es dueño
+const owner = '11111111-1111-1111-1111-111111111111', other = '22222222-2222-2222-2222-222222222222';
+await q(`insert into vc_owners(user_id) values ($1)`, [owner]);
+await db.exec(`set test.uid = '${other}'; set role authenticated;`);
+ok((await q('select count(*)::int n from vc_orders'))[0].n === 0, 'usuario autenticado que NO es dueño no ve pedidos (RLS)');
+await db.exec(`reset role; set test.uid = '${owner}'; set role authenticated;`);
+const n = (await q('select count(*)::int n from vc_orders'))[0].n;
+ok(n === 4, `dueño ve todos los pedidos (${n})`);
+await q(`update vc_orders set data = jsonb_set(data, '{status}', '"limpiando"') where id = $1`, [r1.order.id]);
+ok((await q(`select status from vc_orders where id = $1`, [r1.order.id]))[0].status === 'limpiando', 'dueño cambia estado; trigger actualiza la columna status');
+await db.exec('reset role');
+
+console.log(fail ? `\n${fail} prueba(s) fallaron` : '\nTodas las pruebas SQL OK');
+process.exit(fail ? 1 : 0);

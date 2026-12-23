@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+  <!-- salpicaduras -->
+  <g fill="#29B6D6">
+    <circle cx="250" cy="250" r="34"/><circle cx="196" cy="330" r="18"/><circle cx="310" cy="190" r="14"/>
+    <circle cx="790" cy="230" r="28"/><circle cx="850" cy="300" r="16"/><circle cx="720" cy="170" r="12"/>
+    <path d="M380 210 q20 -60 50 0 q-25 30 -50 0z"/><path d="M640 190 q22 -55 48 4 q-26 26 -48 -4z"/>
+  </g>
+  <g fill="#1B6EC2" opacity=".85">
+    <circle cx="170" cy="470" r="22"/><circle cx="870" cy="440" r="20"/><circle cx="520" cy="160" r="16"/>
+  </g>
+  <!-- zapatilla -->
+  <g transform="translate(150 290)">
+    <path d="M40 300 C40 230 70 170 130 150 L300 95 C330 85 350 70 370 45 L410 20 C430 10 450 18 455 40 C470 110 520 150 600 170 C680 190 720 230 724 290 L724 300 Z" fill="#0D3B66"/>
+    <path d="M30 300 L734 300 C740 300 744 306 744 314 L744 336 C744 352 730 362 712 362 L70 362 C46 362 28 346 26 322 Z" fill="#FFFFFF" stroke="#0D3B66" stroke-width="16"/>
+    <path d="M420 70 L470 150 M390 95 L445 170 M360 120 L415 190" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+    <path d="M140 230 C260 220 420 235 640 250" stroke="#29B6D6" stroke-width="22" stroke-linecap="round" fill="none"/>
+  </g>
+  <text x="512" y="790" font-family="DejaVu Sans, Arial, sans-serif" font-weight="800" font-size="118" fill="#0D3B66" text-anchor="middle" letter-spacing="2">VALDICLEAN</text>
+  <text x="512" y="868" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="64" fill="#1B6EC2" text-anchor="middle" letter-spacing="14">SNEAKERS</text>
+  <text x="512" y="935" font-family="DejaVu Sans, Arial, sans-serif" font-weight="600" font-size="38" fill="#0D3B66" text-anchor="middle" letter-spacing="6">LIMPIEZA PROFESIONAL</text>
+</svg>

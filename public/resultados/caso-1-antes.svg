@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
+<rect width="600" height="450" fill="#E9EEF3"/>
+<g transform="translate(42 30) scale(.86)">
+<ellipse cx="300" cy="372" rx="240" ry="20" fill="#0D3B66" opacity=".12"/>
+<defs><clipPath id="u"><path d="M70 330 C70 260 100 205 160 185 L320 135 C350 125 370 110 388 86 L420 66 C440 56 458 62 462 84 C478 150 520 185 590 200 L590 330 Z"/></clipPath></defs>
+<path d="M70 330 C70 260 100 205 160 185 L320 135 C350 125 370 110 388 86 L420 66 C440 56 458 62 462 84 C478 150 520 185 590 200 L590 330 Z" fill="#F7F7F5" stroke="#0D3B66" stroke-opacity=".55" stroke-width="3"/>
+<g stroke="#E2E5E9" stroke-width="9" stroke-linecap="round"><line x1="402" y1="112" x2="440" y2="170"/><line x1="375" y1="132" x2="412" y2="190"/><line x1="346" y1="150" x2="382" y2="206"/></g>
+<path d="M150 285 C260 270 400 280 560 292" stroke="#E2E5E9" stroke-width="14" stroke-linecap="round" fill="none" opacity=".85"/>
+<path d="M60 330 L596 330 L598 356 C598 366 588 372 576 372 L84 372 C68 372 58 362 58 348 Z" fill="#D8C38A" stroke="#0D3B66" stroke-width="3"/>
+<g clip-path="url(#u)" opacity=".55">
+<ellipse cx="211" cy="271" rx="27" ry="8" fill="#6B5A44" opacity="0.38"/>
+<ellipse cx="399" cy="241" rx="30" ry="15" fill="#6B5A44" opacity="0.27"/>
+<ellipse cx="96" cy="240" rx="18" ry="14" fill="#6B5A44" opacity="0.33"/>
+<ellipse cx="457" cy="240" rx="27" ry="19" fill="#6B5A44" opacity="0.44"/>
+<ellipse cx="293" cy="283" rx="37" ry="8" fill="#6B5A44" opacity="0.33"/>
+<ellipse cx="167" cy="253" rx="22" ry="17" fill="#6B5A44" opacity="0.26"/>
+<ellipse cx="487" cy="136" rx="15" ry="18" fill="#6B5A44" opacity="0.59"/>
+<ellipse cx="111" cy="197" rx="34" ry="6" fill="#6B5A44" opacity="0.54"/>
+<ellipse cx="227" cy="241" rx="29" ry="17" fill="#6B5A44" opacity="0.57"/>
+<ellipse cx="288" cy="302" rx="35" ry="20" fill="#6B5A44" opacity="0.40"/>
+<ellipse cx="462" cy="325" rx="28" ry="13" fill="#6B5A44" opacity="0.59"/>
+<ellipse cx="158" cy="213" rx="13" ry="6" fill="#6B5A44" opacity="0.30"/>
+<ellipse cx="201" cy="186" rx="31" ry="12" fill="#6B5A44" opacity="0.52"/>
+<ellipse cx="527" cy="197" rx="23" ry="14" fill="#6B5A44" opacity="0.54"/>
+<ellipse cx="383" cy="209" rx="27" ry="15" fill="#6B5A44" opacity="0.39"/>
+<ellipse cx="208" cy="206" rx="31" ry="20" fill="#6B5A44" opacity="0.58"/>
+</g>
+</g>
+<rect width="600" height="450" fill="#7A6A50" opacity=".10"/>
+</svg>
