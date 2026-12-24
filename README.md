@@ -9,7 +9,7 @@ App web mobile-first (PWA) + lista para APK con Capacitor, para agendar la limpi
 - **Carrito por par:** servicio base + extras múltiples + nota (ej. "Air Force 1 blancas"). Editar, duplicar y quitar.
 - **Calendario con cupos en tiempo real:** 5 pares por día de trabajo. Muestra `3/5`, "Lleno" en rojo, y bloquea días sin cupos suficientes para N pares.
 - **Ciclo de 3 días:** T-1 Recepción → T Limpieza → T+1 Entrega, con bloque horario para recepción y entrega. Los días cerrados (domingo por defecto) se saltan: si T es lunes, la recepción es el sábado.
-- **Club Valdiclean (5º pedido gratis):** cada pedido entregado suma 1 sello; con 4 pedidos completados, el **5º pedido trae 1 limpieza gratis** (el servicio base de menor valor; el dueño puede incluir los extras de ese par en Ajustes). El pedido que canjea no suma sello. Si se cancela, el canje se devuelve. En el panel → Clientes: validar/quitar pedidos completados, marcar canje (queda en el historial con fecha) u otorgar uno de cortesía.
+- **Club Valdiclean (5º pedido gratis):** cada pedido entregado suma 1 sello; con 4 pedidos completados, el **5º pedido trae 1 limpieza gratis** (la limpieza de 1 par en cualquier tipo de zapatilla; el dueño puede incluir los extras de ese par en Ajustes). El pedido que canjea no suma sello. Si se cancela, el canje se devuelve. En el panel → Clientes: validar/quitar pedidos completados, marcar canje (queda en el historial con fecha) u otorgar uno de cortesía.
 - **Comprobante PDF** con logo, fechas, tabla por par, totales, sellos y QR del ID (`VC-2026-0042`).
 - **Resumen por WhatsApp** pre-armado al número del negocio.
 - **Panel del dueño** (`#admin`, PIN demo `1234`): agenda diaria agrupada en Recepción / Limpieza (x/5) / Entrega, cambio de estados, pagado/por cobrar, ingresos del día, búsqueda de pedidos y clientes, sumar o quitar sellos, ajustes (capacidad, días cerrados, PIN, WhatsApp) y exportar/importar JSON.
@@ -159,3 +159,17 @@ public/
   manifest.webmanifest · sw.js · logo-valdiclean.png · icons/
 capacitor.config.ts          appId cl.valdiclean.sneakers, webDir dist
 ```
+
+## Migración 002: gastos y foto privada del dueño
+
+Ejecuta **una vez** `supabase/002_gastos_y_motivacion.sql` en Supabase → SQL Editor (se puede repetir sin daño).
+Crea `vc_expenses` (gastos del mes), `vc_owner_motivation` y el bucket **privado** `owner-motivation`,
+todo con RLS sólo para el dueño (`vc_is_owner()`), sin tocar `vc_owners`, `vc_orders` ni `vc_customers`.
+Mientras no la ejecutes, la app sigue funcionando: los gastos quedan guardados sólo en ese dispositivo y la foto de motivación no aparece.
+
+## Migración 003: encuesta de satisfacción
+
+Ejecuta **una vez** `supabase/003_calificaciones.sql` en Supabase → SQL Editor (se puede repetir sin daño).
+Crea `vc_order_ratings` (1 calificación por orden, 1–5 estrellas + comentario de hasta 400 caracteres) y las funciones
+`vc_submit_order_rating` / `vc_get_order_rating`. El cliente califica desde "Sigue tu pedido" cuando su orden está
+**Entregada**, confirmando con los últimos 4 dígitos de su WhatsApp o su @instagram; sólo el dueño puede leer las calificaciones.
