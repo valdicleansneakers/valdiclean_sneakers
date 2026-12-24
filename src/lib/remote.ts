@@ -348,3 +348,34 @@ export async function removeMotivationPhoto(path: string | null): Promise<void> 
   }
   await saveMotivation({ photoPath: null });
 }
+
+/* ---------- calificaciones post-entrega (supabase/003_calificaciones.sql) ---------- */
+export interface RatingRow { orderId: string; rating: number; comment: string | null; createdAt: string }
+export type RatingResult =
+  | { ok: true; created?: boolean; rated?: boolean; rating?: number; comment?: string | null; created_at?: string }
+  | { ok: false; error?: 'rating' | 'not_found' | 'token' | 'not_delivered' | 'offline' };
+
+export async function rpcSubmitRating(orderId: string, token: string, rating: number, comment: string): Promise<RatingResult> {
+  if (!sb) return { ok: false, error: 'offline' };
+  const { data, error } = await sb.rpc('vc_submit_order_rating', { p_order_id: orderId, p_token: token, p_rating: rating, p_comment: comment || null });
+  if (error) throw error;
+  return data as RatingResult;
+}
+export async function rpcGetRating(orderId: string, token: string): Promise<RatingResult> {
+  if (!sb) return { ok: false, error: 'offline' };
+  const { data, error } = await sb.rpc('vc_get_order_rating', { p_order_id: orderId, p_token: token });
+  if (error) throw error;
+  return data as RatingResult;
+}
+/** Dueño: todas las calificaciones (null si la migración 003 aún no se ejecuta o no hay sesión) */
+export async function fetchAllRatings(): Promise<RatingRow[] | null> {
+  if (!sb || status.mode !== 'owner') return null;
+  const { data, error } = await sb.from('vc_order_ratings').select('order_id, rating, comment, created_at').order('created_at', { ascending: false });
+  if (error) return null;
+  return (data ?? []).map((r) => ({ orderId: r.order_id as string, rating: r.rating as number, comment: (r.comment as string | null) ?? null, createdAt: r.created_at as string }));
+}
+export function subscribeRatings(onChange: () => void): () => void {
+  if (!sb || status.mode !== 'owner') return () => {};
+  const ch = sb.channel('owner-vc_order_ratings').on('postgres_changes', { event: '*', schema: 'public', table: 'vc_order_ratings' }, onChange).subscribe();
+  return () => { sb!.removeChannel(ch); };
+}
