@@ -103,5 +103,49 @@ await q(`update vc_orders set data = jsonb_set(data, '{status}', '"limpiando"') 
 ok((await q(`select status from vc_orders where id = $1`, [r1.order.id]))[0].status === 'limpiando', 'dueño cambia estado; trigger actualiza la columna status');
 await db.exec('reset role');
 
+
+// ===================== migración 002: gastos + foto privada =====================
+// simula lo mínimo de Supabase Storage (en Supabase real ya existe)
+await db.exec(`
+  create schema if not exists storage;
+  create table if not exists storage.buckets (id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid default auth.uid());
+  create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
+`);
+const mig = readFileSync(new URL('../supabase/002_gastos_y_motivacion.sql', import.meta.url), 'utf8');
+await db.exec(mig);
+await db.exec(mig); // re-ejecutable
+console.log('002_gastos_y_motivacion.sql ejecutado (2 veces)');
+const nOrders = (await q('select count(*)::int n from vc_orders'))[0].n;
+
+await db.exec('reset role; set role anon');
+await expectErr(() => q('select * from vc_expenses'), /permission denied/, 'anon no puede leer vc_expenses');
+await expectErr(() => q('select * from vc_owner_motivation'), /permission denied/, 'anon no puede leer vc_owner_motivation');
+await db.exec('reset role');
+
+const exp = { id: 'g1', date: '2027-01-05', category: 'bolsas', amount: 1750, qty: 5, createdAt: 'x' };
+await db.exec(`set test.uid = '${other}'; set role authenticated;`);
+await expectErr(() => q(`insert into vc_expenses(id, data) values ('g0', $1)`, [exp]), /row-level security/, 'usuario NO dueño no puede registrar gastos');
+await db.exec(`reset role; set test.uid = '${owner}'; set role authenticated;`);
+await q(`insert into vc_expenses(id, data) values ('g1', $1)`, [exp]);
+const g = (await q(`select spent_on::text d, amount, category, created_by::text u from vc_expenses where id = 'g1'`))[0];
+ok(g.d === '2027-01-05' && g.amount === 1750 && g.category === 'bolsas' && g.u === owner, 'dueño registra gasto; columnas fecha/monto/categoría y created_by = auth.uid()');
+await q(`insert into vc_owner_motivation(message) values ('Vamos que se puede 💪')`);
+ok((await q(`select user_id::text u from vc_owner_motivation`))[0].u === owner, 'motivación asociada a auth.uid() del dueño');
+// storage: carpeta propia sí, ajena no
+await q(`insert into storage.objects(bucket_id, name) values ('owner-motivation', $1)`, [`${owner}/motivacion.jpg`]);
+await expectErr(() => q(`insert into storage.objects(bucket_id, name) values ('owner-motivation', $1)`, [`${other}/x.jpg`]), /row-level security/, 'dueño no puede escribir en otra carpeta del bucket');
+ok((await q(`select count(*)::int n from storage.objects where bucket_id = 'owner-motivation'`))[0].n === 1, 'dueño ve su foto en el bucket privado');
+await db.exec(`reset role; set test.uid = '${other}'; set role authenticated;`);
+ok((await q(`select count(*)::int n from storage.objects where bucket_id = 'owner-motivation'`))[0].n === 0, 'otro usuario autenticado NO ve la foto privada');
+ok((await q(`select count(*)::int n from vc_owner_motivation`))[0].n === 0, 'otro usuario autenticado NO ve el mensaje privado');
+await expectErr(() => q(`insert into storage.objects(bucket_id, name) values ('owner-motivation', $1)`, [`${other}/y.jpg`]), /row-level security/, 'usuario NO dueño no puede subir al bucket aunque use su carpeta');
+await db.exec('reset role');
+ok((await q(`select public from storage.buckets where id = 'owner-motivation'`))[0].public === false, 'bucket owner-motivation es privado (public = false)');
+ok((await q('select count(*)::int n from vc_orders'))[0].n === nOrders && (await q(`select count(*)::int n from vc_owners`))[0].n === 1, 'vc_orders y vc_owners intactos tras la migración');
+
 console.log(fail ? `\n${fail} prueba(s) fallaron` : '\nTodas las pruebas SQL OK');
 process.exit(fail ? 1 : 0);
