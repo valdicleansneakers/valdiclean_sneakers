@@ -1,5 +1,4 @@
 import { CheckCircle2, Plus, Search } from 'lucide-react';
-import WhatsAppShare from './WhatsAppShare';
 import ShareActions from './ShareActions';
 import type { Order } from '../types';
 import { formatCLP, formatLong } from '../lib/format';
@@ -30,8 +29,8 @@ export default function Confirmation({ order, onNew, onTrack }: { order: Order; 
       </div>
 
       <div className="grid gap-2">
-        <ShareActions order={order} customer={customer} businessInstagram={state.settings.businessInstagram} />
-        <WhatsAppShare label="Enviar resumen por WhatsApp" whatsappUrl={whatsappLink(whatsappSummary(order), state.settings.businessWhatsapp)} message={whatsappSummary(order)} />
+        <ShareActions sendToOwner order={order} customer={customer} businessInstagram={state.settings.businessInstagram}
+          whatsappUrl={whatsappLink(whatsappSummary(order), state.settings.businessWhatsapp)} whatsappMessage={whatsappSummary(order)} />
       </div>
 
       {customer && <LoyaltyCard customer={customer} compact />}

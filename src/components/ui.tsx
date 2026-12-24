@@ -68,3 +68,20 @@ export function PackBadge({ pairs, compact = false }: { pairs: number; compact?:
     </span>
   );
 }
+
+/** Confirmación con botones Cancelar / Eliminar (o el texto que se indique) */
+export function ConfirmDialog({ open, title, message, confirmLabel = 'Eliminar', onCancel, onConfirm }: {
+  open: boolean; title: string; message: ReactNode; confirmLabel?: string; onCancel: () => void; onConfirm: () => void;
+}) {
+  return (
+    <Modal open={open} onClose={onCancel} title={title}
+      footer={(
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className="btn-ghost py-2.5" onClick={onCancel}>Cancelar</button>
+          <button type="button" className="btn py-2.5 bg-red-600 text-white hover:bg-red-700" onClick={onConfirm} autoFocus>{confirmLabel}</button>
+        </div>
+      )}>
+      <div className="text-sm text-slate-600">{message}</div>
+    </Modal>
+  );
+}

@@ -1,20 +1,22 @@
-import { AtSign, ChevronLeft, Clock, ChevronRight, Delete, Images, MapPin, Download, Gift, LogOut, MessageCircle, Minus, PackageCheck, Plus, Search, Settings as Cog, Sparkles, Truck, Upload, Users, ClipboardList, CalendarDays, RotateCcw } from 'lucide-react';
+import { AtSign, BarChart3, ChevronLeft, Clock, X, ChevronRight, Delete, Images, MapPin, Download, Gift, LogOut, MessageCircle, Minus, PackageCheck, Plus, Search, Settings as Cog, Sparkles, Truck, Upload, Users, ClipboardList, CalendarDays, RotateCcw } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import type { Order, OrderStatus } from '../types';
+import type { Customer, Order, OrderStatus } from '../types';
 import { MEETING_POINTS, shortPoint, STAMPS_FOR_FREE } from '../lib/catalog';
 import { addDays, formatCLP, formatLong, formatPhone, formatShort, fromKey, instagramProfileUrl, normalizeInstagram, toKey, todayKey } from '../lib/format';
 import { isOpenDate, usedOn } from '../lib/schedule';
 import { STATUS_CHOICES, STATUS_LABEL, STATUS_SHORT } from '../lib/status';
-import { addCompletedOrderManual, exportJSON, grantFreeCredit, markRedeemed, removeCompletedOrderManual, importJSON, resetDemo, reviewCount, updateSettings, useAppState } from '../lib/store';
+import { addCompletedOrderManual, exportJSON, grantFreeCredit, markRedeemed, removeCompletedOrderManual, importJSON, resetDemo, reviewCount, updateSettings, useAppState, deleteCustomer } from '../lib/store';
 import { whatsappLink } from '../lib/whatsapp';
 import LoyaltyCard from './LoyaltyCard';
 import AdminOrderCard from './AdminOrderCard';
 import AdminSchedule from './AdminSchedule';
+import AdminSummary from './AdminSummary';
+import OwnerMotivation from './OwnerMotivation';
 import { CloudSettings, OwnerLogin, SyncChip } from './AdminCloud';
 import { remoteEnabled, useRemoteStatus } from '../lib/remote';
 import { BrandIcon } from './Brand';
 import AdminResults from './AdminResults';
-import { Toast } from './ui';
+import { ConfirmDialog, Toast } from './ui';
 
 const SESSION_KEY = 'valdiclean:admin';
 
@@ -161,9 +163,10 @@ function OrdersView() {
 }
 
 /* ---------------- Clientes ---------------- */
-function CustomersView() {
+function CustomersView({ notify }: { notify: (m: string, k?: 'ok' | 'error') => void }) {
   const state = useAppState();
   const [q, setQ] = useState('');
+  const [toDelete, setToDelete] = useState<Customer | null>(null);
   const t = q.toLowerCase();
   const list = state.customers.filter((c) => !t || c.name.toLowerCase().includes(t) || c.phone.includes(t.replace(/\D/g, '') || '§') || (!!c.instagram && c.instagram.includes(normalizeInstagram(t).slice(1) || '§')));
   return (
@@ -173,8 +176,12 @@ function CustomersView() {
       {list.map((c) => {
         const orders = state.orders.filter((o) => o.customerId === c.id);
         return (
-          <div key={c.id} className="card p-3 space-y-2">
+          <div key={c.id} className="card p-3 space-y-2 relative">
             <LoyaltyCard customer={c} compact />
+            <button onClick={() => setToDelete(c)} aria-label={`Eliminar tarjeta de ${c.name}`}
+              className="absolute top-1 right-1 w-8 h-8 grid place-items-center rounded-full bg-white text-slate-500 shadow-md border border-slate-200 hover:text-red-600 hover:border-red-200 active:scale-90">
+              <X size={16} strokeWidth={2.5} />
+            </button>
             <div className="flex items-center justify-between text-xs text-slate-500">
               <span className="min-w-0 truncate">{[c.phone ? formatPhone(c.phone) : '', c.instagram].filter(Boolean).join(' · ')} · {orders.length} pedido(s)</span>
               <span className="flex items-center gap-2.5 shrink-0">
@@ -223,6 +230,10 @@ function CustomersView() {
         );
       })}
       {list.length === 0 && <p className="text-center text-sm text-slate-400 py-6">Sin resultados</p>}
+      <ConfirmDialog open={!!toDelete} title="Eliminar tarjeta"
+        message={toDelete && <>¿Eliminar la tarjeta Club Valdiclean de <b>{toDelete.name}</b>? Se pierden sus sellos ({toDelete.stamps}) y canjes disponibles ({toDelete.freeCredits}). Sus pedidos se conservan.</>}
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => { if (toDelete) { deleteCustomer(toDelete.id); notify(`Tarjeta de ${toDelete.name} eliminada`); } setToDelete(null); }} />
     </div>
   );
 }
@@ -354,8 +365,9 @@ function SettingsView({ notify }: { notify: (m: string, k?: 'ok' | 'error') => v
 const TABS = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays },
   { id: 'pedidos', label: 'Pedidos', icon: ClipboardList },
+  { id: 'resumen', label: 'Resumen', icon: BarChart3 },
   { id: 'clientes', label: 'Clientes', icon: Users },
-  { id: 'resultados', label: 'Resultados', icon: Images },
+  { id: 'resultados', label: 'Fotos', icon: Images },
   { id: 'horarios', label: 'Horarios', icon: Clock },
   { id: 'ajustes', label: 'Ajustes', icon: Cog },
 ] as const;
@@ -396,15 +408,16 @@ export default function Admin({ onExit }: { onExit: () => void }) {
         <button className="text-sm font-semibold text-slate-500 shrink-0 inline-flex items-center gap-1" onClick={() => { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* */ } setAuthed(false); onExit(); }}><LogOut size={15} /> Salir</button>
       </div>
       <div className="animate-fade-up" key={tab}>
-        {tab === 'agenda' && <DayView />}
+        {tab === 'agenda' && <><OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} /><DayView /></>}
+        {tab === 'resumen' && <AdminSummary notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'pedidos' && <OrdersView />}
-        {tab === 'clientes' && <CustomersView />}
+        {tab === 'clientes' && <CustomersView notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'resultados' && <AdminResults notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'horarios' && <AdminSchedule notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'ajustes' && <SettingsView notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
       </div>
       <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
-        <div className="max-w-xl mx-auto grid grid-cols-6 pt-2">
+        <div className="max-w-xl mx-auto grid grid-cols-7 pt-2">
           {TABS.map(({ id, label, icon: I }) => (
             <button key={id} onClick={() => setTab(id)} className={`min-w-0 flex flex-col items-center gap-0.5 py-1 text-[10px] min-[380px]:text-[11px] font-semibold ${tab === id ? 'text-brand-blue' : 'text-slate-400'}`}>
               <I size={20} /> <span className="truncate max-w-full">{label}</span>
