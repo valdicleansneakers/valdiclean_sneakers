@@ -212,5 +212,39 @@ ok(pub.count === 2 && Math.abs(pub.avg - 4.5) < 0.01 && !pub.items.some((i) => i
 await db.exec('reset role');
 await q(`delete from vc_orders where id in ('VC-2027-0911', 'VC-2027-0912', 'VC-2027-0913')`);
 
+// ---------- migración 005: notificaciones push ----------
+const mig5 = readFileSync(new URL('../supabase/005_notificaciones_push.sql', import.meta.url), 'utf8');
+await db.exec(mig5); await db.exec(mig5);
+console.log('005_notificaciones_push.sql ejecutado (2 veces)');
+const late = { ...order(1), cleaningDate: '2027-01-21', receptionDate: '2027-01-20', deliveryDate: '2027-01-22' };
+const rp = await create(late, { name: 'Push Test', phone: '56977777777', instagram: '' });
+ok(!!rp.order?.id || !!rp.id, 'reserva pública se guarda igual con el trigger de aviso (aunque pg_net no esté)');
+const sub = ['https://push.example/abc', 'BPkey', 'authkey'];
+await db.exec('reset role; set role anon');
+await expectErr(() => q(`insert into vc_push_subscriptions(endpoint, user_id, p256dh, auth) values ($1, gen_random_uuid(), $2, $3)`, sub), /permission denied/, 'anon NO puede registrar teléfonos para notificaciones');
+await expectErr(() => q('select * from vc_push_log'), /permission denied/, 'anon NO lee el registro de avisos');
+await db.exec(`reset role; set test.uid = '${other}'; set role authenticated;`);
+await expectErr(() => q(`insert into vc_push_subscriptions(endpoint, p256dh, auth) values ($1, $2, $3)`, sub), /row-level security/, 'usuario NO dueño no puede suscribirse');
+await db.exec(`reset role; set test.uid = '${owner}'; set role authenticated;`);
+await q(`insert into vc_push_subscriptions(endpoint, p256dh, auth) values ($1, $2, $3)`, sub);
+ok((await q(`select user_id::text u from vc_push_subscriptions`))[0].u === owner, 'dueño guarda la suscripción de su teléfono (user_id = auth.uid())');
+await expectErr(() => q(`insert into vc_push_subscriptions(endpoint, user_id, p256dh, auth) values ('https://push.example/x', $1, 'a', 'b')`, [other]), /row-level security/, 'dueño no puede guardar suscripciones a nombre de otro usuario');
+await expectErr(() => q('select * from vc_push_log'), /permission denied/, 'ni el dueño lee vc_push_log (sólo la Edge Function)');
+await db.exec(`reset role; set test.uid = '${other}'; set role authenticated;`);
+ok((await q('select count(*)::int n from vc_push_subscriptions'))[0].n === 0, 'otro usuario no ve las suscripciones del dueño');
+await db.exec('reset role');
+
+// pg_net simulado: verifica que el trigger avise sólo por reservas nuevas
+await db.exec(`create schema if not exists net; create table if not exists net.calls(url text, body jsonb);
+  create or replace function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint
+  language sql as $f$ insert into net.calls values (url, body); select 1::bigint $f$;`);
+const late2 = { ...late, cleaningDate: '2027-01-28', receptionDate: '2027-01-27', deliveryDate: '2027-01-29' };
+const rp2 = await create(late2, { name: 'Push Dos', phone: '56977777778', instagram: '' });
+const calls = await q('select url, body from net.calls');
+ok(calls.length === 1 && calls[0].url.endsWith('/functions/v1/notify-new-order') && calls[0].body.order_id === (rp2.order?.id ?? rp2.id), 'reserva nueva → 1 aviso a la Edge Function con el N° de orden');
+await q(`insert into vc_orders(id, data) values ('VC-2020-0001', $1)`, [{ ...mkOrder('VC-2020-0001', 'entregado'), createdAt: '2020-01-01T10:00:00Z' }]);
+ok((await q('select count(*)::int n from net.calls'))[0].n === 1, 'datos antiguos (subidos desde el panel) NO generan avisos');
+await q(`delete from vc_orders where id = 'VC-2020-0001'`);
+
 console.log(fail ? `\n${fail} prueba(s) fallaron` : '\nTodas las pruebas SQL OK');
 process.exit(fail ? 1 : 0);
