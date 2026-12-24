@@ -7,7 +7,7 @@ import { BrandIcon } from './Brand';
  * Si existe public/servicios_banner.jpg se muestra esa imagen publicitaria tal cual;
  * si no existe o falla al cargar, se muestra la tarjeta equivalente hecha con Tailwind.
  */
-const BANNER_SRC = `${import.meta.env.BASE_URL}servicios_banner.jpg`;
+const BANNER_SRC = `${import.meta.env.BASE_URL}servicios_banner.jpeg`;
 
 const SERVICES = [
   { icon: Footprints, name: 'Limpieza Estándar', desc: 'Suela, exterior, interior, cordones.' },
