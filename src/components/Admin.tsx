@@ -13,6 +13,7 @@ import AdminSchedule from './AdminSchedule';
 import AdminSummary from './AdminSummary';
 import { RatingsContext, useOwnerRatings } from '../lib/ratings';
 import OwnerMotivation from './OwnerMotivation';
+import OwnerInbox from './OwnerInbox';
 import { CloudSettings, OwnerLogin, SyncChip } from './AdminCloud';
 import { remoteEnabled, useRemoteStatus } from '../lib/remote';
 import { BrandIcon } from './Brand';
@@ -411,6 +412,7 @@ export default function Admin({ onExit }: { onExit: () => void }) {
         <button className="text-sm font-semibold text-slate-500 shrink-0 inline-flex items-center gap-1" onClick={() => { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* */ } setAuthed(false); onExit(); }}><LogOut size={15} /> Salir</button>
       </div>
       <div className="animate-fade-up" key={tab}>
+        <OwnerInbox notify={(msg, kind = 'ok') => setToast({ msg, kind })} />
         {tab === 'agenda' && <><OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} /><DayView /></>}
         {tab === 'resumen' && <AdminSummary notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'pedidos' && <OrdersView />}

@@ -1,4 +1,4 @@
-import { CheckCircle2, Plus, Search } from 'lucide-react';
+import { CheckCircle2, Plus } from 'lucide-react';
 import ShareActions from './ShareActions';
 import type { Order } from '../types';
 import { formatCLP, formatLong } from '../lib/format';
@@ -10,6 +10,7 @@ import LoyaltyCard from './LoyaltyCard';
 export default function Confirmation({ order, onNew, onTrack }: { order: Order; onNew: () => void; onTrack?: () => void }) {
   const state = useAppState();
   const customer = state.customers.find((c) => c.id === order.customerId);
+  const track = () => { try { const u = new URL(location.href); u.searchParams.set('orden', order.id); history.replaceState(null, '', u); } catch { /* */ } onTrack?.(); };
 
   return (
     <div className="space-y-4 animate-fade-up pb-8">
@@ -28,18 +29,11 @@ export default function Confirmation({ order, onNew, onTrack }: { order: Order; 
         </div>
       </div>
 
-      <div className="grid gap-2">
-        <ShareActions sendToOwner order={order} customer={customer} businessInstagram={state.settings.businessInstagram}
-          whatsappUrl={whatsappLink(whatsappSummary(order), state.settings.businessWhatsapp)} whatsappMessage={whatsappSummary(order)} />
-      </div>
+      <ShareActions sendToOwner order={order} customer={customer} businessInstagram={state.settings.businessInstagram} onTrack={onTrack ? track : undefined}
+        whatsappUrl={whatsappLink(whatsappSummary(order), state.settings.businessWhatsapp)} whatsappMessage={whatsappSummary(order)} />
 
       {customer && <LoyaltyCard customer={customer} compact />}
       <p className="text-xs text-center text-slate-500">Tu pedido suma a la tarjeta cuando retiras tus zapatillas listas.</p>
-      {onTrack && (
-        <button className="btn-navy w-full" onClick={() => { try { const u = new URL(location.href); u.searchParams.set('orden', order.id); history.replaceState(null, '', u); } catch { /* */ } onTrack(); }}>
-          <Search size={18} /> Seguir mi pedido
-        </button>
-      )}
       <button className="btn-ghost w-full" onClick={onNew}><Plus size={18} /> Hacer otra reserva</button>
     </div>
   );
