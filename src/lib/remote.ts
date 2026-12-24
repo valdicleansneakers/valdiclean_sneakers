@@ -11,7 +11,7 @@
  */
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
-import type { AppState, Customer, Order, ResultCase, Settings, RemoteUsage } from '../types';
+import type { AppState, Customer, Expense, Order, ResultCase, Settings, RemoteUsage } from '../types';
 import { getState, migrate, previewOrder, registerSync, replaceState, type NewOrderInput } from './store';
 import type { TrackOrder } from './tracking';
 
@@ -29,6 +29,8 @@ export interface RemoteStatus {
   email?: string;
   error?: string;
   lastSync?: string;
+  /** false si aún no se ejecutó supabase/002_gastos_y_motivacion.sql (los gastos quedan sólo en este dispositivo) */
+  expensesOnline?: boolean;
 }
 let status: RemoteStatus = { mode: remoteEnabled ? 'public' : 'off', online: false, empty: false };
 const subs = new Set<() => void>();
@@ -170,7 +172,7 @@ async function startOwner(email: string) {
   await pullAll();
   registerSync(pushDiff);
   const onChange = () => schedulePull();
-  ownerChannels = ['vc_orders', 'vc_customers', 'vc_config'].map((t) =>
+  ownerChannels = ['vc_orders', 'vc_customers', 'vc_config', 'vc_expenses'].map((t) =>
     sb!.channel(`owner-${t}`).on('postgres_changes', { event: '*', schema: 'public', table: t }, onChange).subscribe());
   trackChannel = sb!.channel('vc-track').subscribe();
 }
@@ -191,8 +193,11 @@ export async function pullAll() {
     ]);
     const err = o.error ?? c.error ?? k.error;
     if (err) throw err;
+    // gastos: tabla opcional (migración 002). Si no existe, se mantienen los gastos locales.
+    const g = await sb.from('vc_expenses').select('data');
+    const expensesOnline = !g.error;
     const cfg = Object.fromEntries((k.data ?? []).map((r) => [r.key as string, r.data]));
-    if (!cfg.settings) { setStatus({ online: true, empty: true }); return; }
+    if (!cfg.settings) { setStatus({ online: true, empty: true, expensesOnline }); return; }
     const local = getState();
     const next = migrate({
       version: 1,
@@ -201,9 +206,10 @@ export async function pullAll() {
       settings: { ...(cfg.settings as Settings), adminPin: (cfg.settings as Settings).adminPin ?? local.settings.adminPin },
       results: (cfg.results as ResultCase[]) ?? [],
       orderSeq: (cfg.orderSeq as Record<string, number>) ?? {},
+      expenses: expensesOnline ? (g.data ?? []).map((r) => r.data as Expense) : local.expenses ?? [],
     });
     replaceState(next);
-    setStatus({ online: true, empty: false, error: undefined, lastSync: new Date().toISOString() });
+    setStatus({ online: true, empty: false, error: undefined, expensesOnline, lastSync: new Date().toISOString() });
   } catch (e) {
     setStatus({ online: false, error: errMsg(e) });
   }
@@ -216,6 +222,7 @@ export async function uploadAll() {
   const run = async (p: PromiseLike<{ error: unknown }>) => { const { error } = await p; if (error) throw error; };
   if (s.orders.length) await run(sb.from('vc_orders').upsert(s.orders.map((x) => ({ id: x.id, data: x }))));
   if (s.customers.length) await run(sb.from('vc_customers').upsert(s.customers.map((x) => ({ id: x.id, data: x }))));
+  if (status.expensesOnline && s.expenses?.length) await run(sb.from('vc_expenses').upsert(s.expenses.map((x) => ({ id: x.id, data: x }))));
   await run(sb.from('vc_config').upsert([
     { key: 'settings', data: s.settings }, { key: 'results', data: s.results }, { key: 'orderSeq', data: s.orderSeq },
   ]));
@@ -237,6 +244,7 @@ function pushDiff(prev: AppState, next: AppState) {
   if (!sb || status.mode !== 'owner') return;
   const o = changedRows(prev.orders, next.orders);
   const c = changedRows(prev.customers, next.customers);
+  const g = status.expensesOnline ? changedRows(prev.expenses ?? [], next.expenses ?? []) : { upserts: [], deletes: [] };
   const cfg: { key: string; data: unknown }[] = [];
   if (JSON.stringify(prev.settings) !== JSON.stringify(next.settings)) cfg.push({ key: 'settings', data: next.settings });
   if (JSON.stringify(prev.results) !== JSON.stringify(next.results)) cfg.push({ key: 'results', data: next.results });
@@ -254,6 +262,8 @@ function pushDiff(prev: AppState, next: AppState) {
   if (c.upserts.length) jobs.push(sb.from('vc_customers').upsert(c.upserts.map((x) => ({ id: x.id, data: x }))));
   if (c.deletes.length) jobs.push(sb.from('vc_customers').delete().in('id', c.deletes));
   if (cfg.length) jobs.push(sb.from('vc_config').upsert(cfg));
+  if (g.upserts.length) jobs.push(sb.from('vc_expenses').upsert(g.upserts.map((x) => ({ id: x.id, data: x }))));
+  if (g.deletes.length) jobs.push(sb.from('vc_expenses').delete().in('id', g.deletes));
   if (!jobs.length) return;
   pending++;
   Promise.all(jobs)
@@ -265,4 +275,76 @@ function pushDiff(prev: AppState, next: AppState) {
     })
     .catch((e) => setStatus({ online: false, error: `No se pudo sincronizar: ${errMsg(e)}` }))
     .finally(() => { pending--; });
+}
+
+/* =====================================================================
+   FOTO PRIVADA DE MOTIVACIÓN (sólo dueño autenticado)
+   Bucket privado "owner-motivation" + tabla vc_owner_motivation (migración 002).
+   La imagen se lee con una URL firmada temporal; nunca hay URL pública.
+   ===================================================================== */
+const MOTIVATION_BUCKET = 'owner-motivation';
+const SIGNED_URL_SECONDS = 60 * 60; // 1 hora
+
+export interface Motivation {
+  photoPath: string | null;
+  message: string;
+  focus: string;
+  hidden: boolean;
+  /** URL firmada temporal (sólo en memoria) */
+  url: string | null;
+}
+
+async function ownerUid(): Promise<string | null> {
+  if (!sb || status.mode !== 'owner') return null;
+  const { data } = await sb.auth.getUser();
+  return data.user?.id ?? null;
+}
+
+/** Lee la motivación del dueño. Devuelve null si no hay sesión de dueño o algo falla (la tarjeta no se muestra). */
+export async function getMotivation(): Promise<Motivation | null> {
+  const uid = await ownerUid();
+  if (!uid) return null;
+  const { data, error } = await sb!.from('vc_owner_motivation').select('photo_path,message,focus,hidden').eq('user_id', uid).maybeSingle();
+  if (error) return null;
+  const m: Motivation = { photoPath: data?.photo_path ?? null, message: data?.message ?? '', focus: data?.focus ?? '50% 45%', hidden: !!data?.hidden, url: null };
+  if (m.photoPath) {
+    const s = await sb!.storage.from(MOTIVATION_BUCKET).createSignedUrl(m.photoPath, SIGNED_URL_SECONDS);
+    m.url = s.error ? null : s.data.signedUrl;
+  }
+  return m;
+}
+
+/** Guarda mensaje / encuadre / visible */
+export async function saveMotivation(patch: Partial<Pick<Motivation, 'message' | 'focus' | 'hidden' | 'photoPath'>>) {
+  const uid = await ownerUid();
+  if (!uid) throw new Error('Inicia sesión como dueño.');
+  const row: Record<string, unknown> = { user_id: uid, updated_at: new Date().toISOString() };
+  if (patch.message !== undefined) row.message = patch.message;
+  if (patch.focus !== undefined) row.focus = patch.focus;
+  if (patch.hidden !== undefined) row.hidden = patch.hidden;
+  if (patch.photoPath !== undefined) row.photo_path = patch.photoPath;
+  const { error } = await sb!.from('vc_owner_motivation').upsert(row, { onConflict: 'user_id' });
+  if (error) throw new Error(error.message);
+}
+
+/** Sube (o reemplaza) la foto a <uid>/motivacion.jpg en el bucket privado */
+export async function uploadMotivationPhoto(jpegDataUrl: string): Promise<void> {
+  const uid = await ownerUid();
+  if (!uid) throw new Error('Inicia sesión como dueño.');
+  const blob = await (await fetch(jpegDataUrl)).blob();
+  const path = `${uid}/motivacion.jpg`;
+  const { error } = await sb!.storage.from(MOTIVATION_BUCKET).upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' });
+  if (error) throw new Error(error.message);
+  await saveMotivation({ photoPath: path, hidden: false });
+}
+
+/** Quita la foto del bucket (el mensaje se conserva) */
+export async function removeMotivationPhoto(path: string | null): Promise<void> {
+  const uid = await ownerUid();
+  if (!uid) throw new Error('Inicia sesión como dueño.');
+  if (path) {
+    const { error } = await sb!.storage.from(MOTIVATION_BUCKET).remove([path]);
+    if (error) throw new Error(error.message);
+  }
+  await saveMotivation({ photoPath: null });
 }

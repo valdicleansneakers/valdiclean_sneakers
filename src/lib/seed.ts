@@ -105,5 +105,5 @@ export function buildSeed(): AppState {
     mk(c3, t3, [{ service: 'estandar', extras: [], note: 'Puma Suede' }], ['agendado']),
   ];
 
-  return { version: 1, orders, customers, settings: DEFAULT_SETTINGS, orderSeq: { [year]: seq }, results: SEED_RESULTS };
+  return { version: 1, orders, customers, settings: DEFAULT_SETTINGS, orderSeq: { [year]: seq }, results: SEED_RESULTS, expenses: [] };
 }

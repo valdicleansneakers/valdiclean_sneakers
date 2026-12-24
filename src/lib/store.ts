@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { AppState, CartPair, Customer, Order, OrderStatus, ResultCase, Settings } from '../types';
+import type { AppState, CartPair, Customer, Expense, Order, OrderStatus, ResultCase, Settings } from '../types';
 import { STAMPS_FOR_FREE } from './catalog';
 import { isValidInstagram, isValidPhone, normalizeInstagram, normalizePhone, pad, todayKey, uid } from './format';
 import { calculateOrderPricing, pricingToOrderFields } from './pricing';
@@ -38,6 +38,7 @@ export function migrate(raw: AppState): AppState {
     return { ...c, stamps, freeCredits, redemptions: c.redemptions ?? [], instagram: c.instagram ?? '' };
   });
   s.orderSeq = s.orderSeq ?? {};
+  s.expenses = Array.isArray(s.expenses) ? s.expenses : [];
   delete s.remoteUsage;
   return s;
 }
@@ -322,4 +323,22 @@ export function moveResult(id: string, dir: -1 | 1) {
   if (i < 0 || j < 0 || j >= arr.length) return;
   [arr[i], arr[j]] = [arr[j], arr[i]];
   set({ ...state, results: arr });
+}
+
+/* ---------- Tarjetas Club Valdiclean ---------- */
+
+/** Elimina la tarjeta (cliente). Sus pedidos se conservan con el nombre y contacto guardados en cada orden. */
+export function deleteCustomer(customerId: string) {
+  set({ ...state, customers: state.customers.filter((c) => c.id !== customerId) });
+}
+
+/* ---------- Gastos ---------- */
+
+export function addExpense(e: Omit<Expense, 'id' | 'createdAt'>): Expense {
+  const exp: Expense = { ...e, amount: Math.max(0, Math.round(e.amount)), id: `g${uid()}`, createdAt: new Date().toISOString() };
+  set({ ...state, expenses: [...(state.expenses ?? []), exp] });
+  return exp;
+}
+export function deleteExpense(id: string) {
+  set({ ...state, expenses: (state.expenses ?? []).filter((e) => e.id !== id) });
 }

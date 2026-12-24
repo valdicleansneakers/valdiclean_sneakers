@@ -2,6 +2,7 @@ import type { Order } from '../types';
 import { EXTRAS, LOYALTY_LABEL, PACK_LABEL, pointLabel, SERVICES } from './catalog';
 import { formatCLP, formatLong } from './format';
 import { trackingUrl } from './status';
+import { receiptFileName } from './receipt';
 import { getState } from './store';
 
 export function whatsappSummary(o: Order): string {
@@ -30,6 +31,7 @@ export function whatsappSummary(o: Order): string {
   lines.push('');
   const url = trackingUrl(getState().settings, o.id);
   if (url) lines.push(`🔎 Sigue tu pedido: ${url}`);
+  lines.push(`📎 Te adjunto mi comprobante PDF (${receiptFileName(o)}).`);
   lines.push('Instagram: @valdiclean_sneakers');
   return lines.join('\n');
 }
