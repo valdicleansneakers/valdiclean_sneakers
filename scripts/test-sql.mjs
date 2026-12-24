@@ -181,5 +181,36 @@ await expectErr(() => q(`insert into vc_order_ratings(order_id, rating, comment)
 await q(`delete from vc_orders where id in ('VC-2027-0901', 'VC-2027-0902')`);
 ok((await q('select count(*)::int n from vc_order_ratings'))[0].n === 0, 'al borrar una orden se borra su calificación');
 
+// ---------- migración 004: reseñas públicas ----------
+const mig4 = readFileSync(new URL('../supabase/004_resenas_publicas.sql', import.meta.url), 'utf8');
+await db.exec(mig4); await db.exec(mig4);
+console.log('004_resenas_publicas.sql ejecutado (2 veces)');
+const mk4 = (id, name) => ({ ...mkOrder(id, 'entregado'), customerName: name });
+await q(`insert into vc_orders(id, data) values ('VC-2027-0911', $1), ('VC-2027-0912', $2), ('VC-2027-0913', $3)`,
+  [mk4('VC-2027-0911', 'nicole  gonzález pérez'), mk4('VC-2027-0912', 'Matías'), mk4('VC-2027-0913', '')]);
+await rate('VC-2027-0911', '5678', 5, 'Impecables');
+await rate('VC-2027-0912', '@juan.perez', 4);
+await rate('VC-2027-0913', '5678', 3, 'Bien');
+await db.exec('reset role; set role anon');
+let pub = (await q(`select vc_public_ratings(6) r`))[0].r;
+ok(pub.count === 3 && Math.abs(pub.avg - 4) < 0.01, 'público ve promedio (4.0) y total (3) sin leer la tabla');
+ok(pub.items[0].label !== undefined && pub.items.map((i) => i.label).sort().join('|') === 'Cliente|Matías|Nicole G.', 'nombre abreviado: "Nicole G.", "Matías", "Cliente"');
+const keys = new Set(pub.items.flatMap((i) => Object.keys(i)));
+ok(!keys.has('order_id') && !keys.has('phone') && !keys.has('instagram') && !JSON.stringify(pub).includes('VC-') && !JSON.stringify(pub).includes('5691') && !JSON.stringify(pub).includes('@juan'), 'sin teléfono, Instagram ni N° de orden en la respuesta pública');
+ok((await q(`select vc_public_ratings(1) r`))[0].r.items.length === 1, 'respeta el límite de reseñas');
+await expectErr(() => q(`select vc_short_name('x')`), /permission denied/, 'anon NO usa la función interna de nombres');
+await expectErr(() => q(`update vc_order_ratings set is_public = false`), /permission denied/, 'anon NO puede moderar');
+await db.exec(`reset role; set test.uid = '${other}'; set role authenticated;`);
+await q(`update vc_order_ratings set is_public = false`);
+await db.exec(`reset role; set test.uid = '${owner}'; set role authenticated;`);
+ok((await q(`select count(*)::int n from vc_order_ratings where is_public`))[0].n === 3, 'usuario NO dueño no logra ocultar reseñas (0 filas por RLS)');
+await q(`update vc_order_ratings set is_public = false where order_id = 'VC-2027-0913'`);
+await expectErr(() => q(`update vc_order_ratings set rating = 5 where order_id = 'VC-2027-0913'`), /permission denied/, 'dueño oculta reseñas pero NO cambia el puntaje del cliente');
+await db.exec('reset role; set role anon');
+pub = (await q(`select vc_public_ratings(6) r`))[0].r;
+ok(pub.count === 2 && Math.abs(pub.avg - 4.5) < 0.01 && !pub.items.some((i) => i.comment === 'Bien'), 'reseña oculta sale del bloque público y del promedio');
+await db.exec('reset role');
+await q(`delete from vc_orders where id in ('VC-2027-0911', 'VC-2027-0912', 'VC-2027-0913')`);
+
 console.log(fail ? `\n${fail} prueba(s) fallaron` : '\nTodas las pruebas SQL OK');
 process.exit(fail ? 1 : 0);
