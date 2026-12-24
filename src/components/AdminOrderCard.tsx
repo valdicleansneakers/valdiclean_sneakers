@@ -8,6 +8,8 @@ import { clearScheduleReview, setOrderNote, setOrderStatus, togglePaid, useAppSt
 import { whatsappLink } from '../lib/whatsapp';
 import { StatusBadge } from './ui';
 import { copyText } from './WhatsAppShare';
+import { OrderRatingBadge } from './Rating';
+import { useRatings } from '../lib/ratings';
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '');
@@ -20,6 +22,8 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
   const [copied, setCopied] = useState(false);
   const customer = state.customers.find((c) => c.id === o.customerId);
   const message = statusMessage(o, state.settings, note);
+  const ratings = useRatings();
+  const rating = ratings.byId[o.id];
   const tUrl = trackingUrl(state.settings, o.id);
   const done = o.status === 'cancelado';
 
@@ -59,6 +63,7 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
           <StatusBadge status={o.status} />
           {o.scheduleReview && <span className="chip bg-red-100 text-red-700"><AlertTriangle size={11} /> Revisar horario</span>}
+          {rating && <span className="chip bg-brand-amber/20 text-[#7a5600]" title={rating.comment ?? undefined}>★ {rating.rating}/5{rating.comment ? ' 💬' : ''}</span>}
           <ChevronDown size={16} className={`ml-auto text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
         </div>
         {o.statusNote && <p className="mt-1 text-xs text-slate-600">💬 {o.statusNote}</p>}
@@ -140,6 +145,9 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
               {!tUrl && <p className="text-[11px] text-[#8a6200]">Para incluir el link “Sigue tu pedido”, configura la URL pública en Ajustes.</p>}
             </div>
           )}
+
+          {rating && <OrderRatingBadge r={rating} />}
+          {o.status === 'entregado' && !rating && ratings.online && <p className="text-[11px] text-slate-400">Sin calificación del cliente todavía.</p>}
 
           {/* Historial de estados */}
           <details className="text-xs">

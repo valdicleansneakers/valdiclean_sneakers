@@ -11,6 +11,7 @@ import LoyaltyCard from './LoyaltyCard';
 import AdminOrderCard from './AdminOrderCard';
 import AdminSchedule from './AdminSchedule';
 import AdminSummary from './AdminSummary';
+import { RatingsContext, useOwnerRatings } from '../lib/ratings';
 import OwnerMotivation from './OwnerMotivation';
 import { CloudSettings, OwnerLogin, SyncChip } from './AdminCloud';
 import { remoteEnabled, useRemoteStatus } from '../lib/remote';
@@ -373,6 +374,7 @@ const TABS = [
 ] as const;
 
 export default function Admin({ onExit }: { onExit: () => void }) {
+  const ratings = useOwnerRatings();
   const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; } });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('agenda');
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'error' } | null>(null);
@@ -396,6 +398,7 @@ export default function Admin({ onExit }: { onExit: () => void }) {
   );
 
   return (
+    <RatingsContext.Provider value={ratings}>
     <div className="pb-24">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -427,5 +430,6 @@ export default function Admin({ onExit }: { onExit: () => void }) {
       </nav>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} />
     </div>
+    </RatingsContext.Provider>
   );
 }

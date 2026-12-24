@@ -8,6 +8,8 @@ import {
 } from '../lib/stats';
 import { addExpense, deleteExpense, useAppState } from '../lib/store';
 import { ConfirmDialog } from './ui';
+import { SatisfactionCard } from './Rating';
+import { useRatings } from '../lib/ratings';
 
 type Notify = (m: string, k?: 'ok' | 'error') => void;
 
@@ -31,6 +33,7 @@ export default function AdminSummary({ notify }: { notify: Notify }) {
   const now = new Date();
   const [{ y, m }, setYM] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const st = monthStats(state, y, m);
+  const ratings = useRatings();
   const isCurrent = y === now.getFullYear() && m === now.getMonth();
 
   // bolsas
@@ -187,6 +190,8 @@ export default function AdminSummary({ notify }: { notify: Notify }) {
           {st.expenses.length === 0 && <li className="py-2 text-sm text-slate-400">Sin gastos registrados este mes.</li>}
         </ul>
       </div>
+
+      <SatisfactionCard data={ratings} orderName={(id) => { const o = state.orders.find((x) => x.id === id); return o ? `${o.customerName.split(' ')[0]} · ${id}` : id; }} />
 
       <ConfirmDialog open={!!toDelete} title="Eliminar gasto"
         message={toDelete && <>¿Eliminar <b>{EXPENSE_LABEL[toDelete.category]}</b> de {formatCLP(toDelete.amount)} ({formatShort(toDelete.date)})?</>}

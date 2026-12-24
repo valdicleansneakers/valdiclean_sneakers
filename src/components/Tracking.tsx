@@ -7,6 +7,7 @@ import { getRemoteStatus, subscribeTracking, trackRemote, useRemoteStatus } from
 import { STATUS_COLOR, STATUS_FLOW, STATUS_LABEL, STATUS_SHORT, lastUpdate, progressStage, trackingUrl } from '../lib/status';
 import { useAppState } from '../lib/store';
 import { localLookup, parseQuery, sortTrack, type TrackOrder } from '../lib/tracking';
+import { RatingCard } from './Rating';
 import { copyText } from './WhatsAppShare';
 
 const STAGE_ICON: Partial<Record<OrderStatus, typeof Check>> = {
@@ -58,7 +59,7 @@ function Progress({ t }: { t: TrackOrder }) {
   );
 }
 
-function Detail({ t, onRefresh, refreshing, live }: { t: TrackOrder; onRefresh: () => void; refreshing: boolean; live: boolean }) {
+function Detail({ t, onRefresh, refreshing, live, token }: { t: TrackOrder; onRefresh: () => void; refreshing: boolean; live: boolean; token?: string }) {
   const { settings } = useAppState();
   const [copied, setCopied] = useState(false);
   const c = STATUS_COLOR[t.status];
@@ -95,6 +96,8 @@ function Detail({ t, onRefresh, refreshing, live }: { t: TrackOrder; onRefresh: 
         </div>
         {live && <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1"><Wifi size={12} /> En vivo: se actualiza solo cuando cambia el estado</p>}
       </div>
+
+      {t.status === 'entregado' && <RatingCard orderId={t.id} token={token} />}
 
       <div className="card p-4 grid gap-3">
         <div className="flex gap-3">
@@ -196,6 +199,9 @@ export default function Tracking({ initialQuery = '', onBack }: { initialQuery?:
   }, [usesServer, query, remoteResults, fetchRemote]);
 
   const one = results && results.length === 1 ? results[0] : null;
+  // si buscó con su WhatsApp o @instagram, ese dato verifica la calificación sin volver a pedirlo
+  const qk = query ? parseQuery(query).kind : 'invalid';
+  const token = qk === 'phone' || qk === 'instagram' ? query : undefined;
   const shown = selected ? results?.find((r) => r.id === selected) ?? null : one;
 
   return (
@@ -241,7 +247,7 @@ export default function Tracking({ initialQuery = '', onBack }: { initialQuery?:
         <button className="text-sm font-semibold text-brand-blue" onClick={() => setSelected(null)}>← Ver todos mis pedidos ({results.length})</button>
       )}
 
-      {shown && <Detail t={shown} refreshing={busy} live={usesServer} onRefresh={() => (usesServer ? fetchRemote(query) : setQuery(query))} />}
+      {shown && <Detail t={shown} token={token} refreshing={busy} live={usesServer} onRefresh={() => (usesServer ? fetchRemote(query) : setQuery(query))} />}
     </div>
   );
 }
