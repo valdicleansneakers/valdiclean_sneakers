@@ -14,6 +14,7 @@ import Confirmation from './Confirmation';
 import CustomerStep, { useCustomerLookup } from './CustomerStep';
 import SummaryStep from './SummaryStep';
 import Services from './Services';
+import Reviews from './Reviews';
 import HowToBook from './HowToBook';
 import Results from './Results';
 import WhatsAppShare from './WhatsAppShare';
@@ -206,6 +207,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   return (
     <>
+      <Reviews />
       <Services />
       <Results onPick={pickResult} />
 

@@ -1,6 +1,6 @@
-import { Loader2, MessageSquareQuote, ShieldCheck, Star } from 'lucide-react';
+import { Eye, EyeOff, Loader2, MessageSquareQuote, ShieldCheck, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { COMMENT_MAX, deviceRating, getMyRating, RATING_LABEL, submitRating, type OwnerRatings, type RatingRow } from '../lib/ratings';
+import { COMMENT_MAX, deviceRating, getMyRating, RATING_LABEL, setRatingPublic, submitRating, type OwnerRatings, type RatingRow } from '../lib/ratings';
 
 /** Estrellas sólo lectura */
 export function Stars({ value, size = 16, className = '' }: { value: number; size?: number; className?: string }) {
@@ -136,6 +136,7 @@ export function RatingCard({ orderId, token: knownToken }: { orderId: string; to
         </div>
       )}
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
+      <p className="text-[10px] text-slate-400 leading-snug">Tu calificación y comentario pueden mostrarse en nuestra página sólo con tu nombre abreviado (ej. “Nicole G.”). Nunca tu teléfono ni tu Instagram.</p>
       <button className="btn-primary w-full py-2.5" disabled={busy || !rating}>
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Star size={16} />} Enviar calificación
       </button>
@@ -147,9 +148,29 @@ export function RatingCard({ orderId, token: knownToken }: { orderId: string; to
 export function OrderRatingBadge({ r }: { r?: RatingRow }) {
   if (!r) return null;
   return (
-    <div className="rounded-lg bg-brand-amber/10 border border-brand-amber/40 px-2.5 py-1.5 text-xs">
+    <div className={`rounded-lg border px-2.5 py-1.5 text-xs ${r.isPublic === false ? 'bg-slate-50 border-slate-200' : 'bg-brand-amber/10 border-brand-amber/40'}`}>
       <div className="flex items-center gap-1.5"><Stars value={r.rating} size={13} /><b className="text-brand-navy">{r.rating}/5 · {RATING_LABEL[r.rating]}</b></div>
       {r.comment && <p className="text-slate-600 italic mt-0.5">“{r.comment}”</p>}
+      <ModerateButton r={r} />
+    </div>
+  );
+}
+
+/** Mostrar / ocultar la reseña en la página pública (moderación del dueño) */
+export function ModerateButton({ r }: { r: RatingRow }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  if (r.isPublic === undefined) return null; // sin migración 004 no hay moderación
+  const visible = r.isPublic;
+  return (
+    <div className="mt-1">
+      <button type="button" disabled={busy} aria-pressed={visible}
+        onClick={async (e) => { e.stopPropagation(); setBusy(true); setErr(''); try { await setRatingPublic(r.orderId, !visible); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); } }}
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${visible ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+        {busy ? <Loader2 size={11} className="animate-spin" /> : visible ? <Eye size={11} /> : <EyeOff size={11} />}
+        {visible ? 'Visible en la web · ocultar' : 'Oculta en la web · mostrar'}
+      </button>
+      {err && <p className="text-[10px] text-red-600 mt-0.5">{err}</p>}
     </div>
   );
 }
@@ -191,6 +212,7 @@ export function SatisfactionCard({ data, orderName }: { data: OwnerRatings; orde
                 <li key={r.orderId} className="text-xs bg-brand-bg rounded-lg p-2">
                   <div className="flex items-center gap-1.5"><MessageSquareQuote size={12} className="text-brand-blue" /><Stars value={r.rating} size={11} /><span className="text-slate-500 truncate">{orderName(r.orderId)}</span></div>
                   <p className="text-slate-700 italic mt-0.5">“{r.comment}”</p>
+                  <ModerateButton r={r} />
                 </li>
               ))}
             </ul>
