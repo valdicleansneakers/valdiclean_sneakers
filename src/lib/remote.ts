@@ -350,7 +350,7 @@ export async function removeMotivationPhoto(path: string | null): Promise<void> 
 }
 
 /* ---------- calificaciones post-entrega (supabase/003_calificaciones.sql) ---------- */
-export interface RatingRow { orderId: string; rating: number; comment: string | null; createdAt: string }
+export interface RatingRow { orderId: string; rating: number; comment: string | null; createdAt: string; isPublic?: boolean }
 export type RatingResult =
   | { ok: true; created?: boolean; rated?: boolean; rating?: number; comment?: string | null; created_at?: string }
   | { ok: false; error?: 'rating' | 'not_found' | 'token' | 'not_delivered' | 'offline' };
@@ -370,9 +370,49 @@ export async function rpcGetRating(orderId: string, token: string): Promise<Rati
 /** Dueño: todas las calificaciones (null si la migración 003 aún no se ejecuta o no hay sesión) */
 export async function fetchAllRatings(): Promise<RatingRow[] | null> {
   if (!sb || status.mode !== 'owner') return null;
-  const { data, error } = await sb.from('vc_order_ratings').select('order_id, rating, comment, created_at').order('created_at', { ascending: false });
-  if (error) return null;
-  return (data ?? []).map((r) => ({ orderId: r.order_id as string, rating: r.rating as number, comment: (r.comment as string | null) ?? null, createdAt: r.created_at as string }));
+  // con la migración 004 trae is_public; si aún no se ejecuta, funciona igual sin moderación
+  const q = (cols: string) => sb!.from('vc_order_ratings').select(cols).order('created_at', { ascending: false });
+  let res = await q('order_id, rating, comment, created_at, is_public');
+  if (res.error) res = await q('order_id, rating, comment, created_at');
+  if (res.error) return null;
+  return ((res.data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+    orderId: r.order_id as string, rating: r.rating as number, comment: (r.comment as string | null) ?? null, createdAt: r.created_at as string,
+    isPublic: typeof r.is_public === 'boolean' ? r.is_public : undefined,
+  }));
+}
+
+/* ---------- reseñas públicas (supabase/004_resenas_publicas.sql) ---------- */
+export interface PublicReview { rating: number; comment: string | null; createdAt: string; label: string }
+export interface PublicReviews { avg: number; count: number; items: PublicReview[] }
+
+/** null si la migración 004 no está o no hay conexión (el bloque se oculta) */
+export async function rpcPublicRatings(limit = 6): Promise<PublicReviews | null> {
+  if (!sb) return null;
+  const { data, error } = await sb.rpc('vc_public_ratings', { p_limit: limit });
+  if (error || !data) return null;
+  const d = data as { avg: number; count: number; items: { rating: number; comment: string | null; created_at: string; label: string }[] };
+  return { avg: Number(d.avg) || 0, count: Number(d.count) || 0, items: (d.items ?? []).map((i) => ({ rating: i.rating, comment: i.comment, createdAt: i.created_at, label: i.label })) };
+}
+/** Aviso sin datos personales: la base (trigger) y los navegadores lo emiten al cambiar una reseña */
+export function subscribePublicRatings(onChange: () => void): () => void {
+  if (!sb) return () => {};
+  const ch = sb.channel('vc-ratings').on('broadcast', { event: 'changed' }, () => onChange()).subscribe();
+  return () => { sb!.removeChannel(ch); };
+}
+export async function broadcastRatingsChanged() {
+  if (!sb) return;
+  const ch = sb.channel('vc-ratings');
+  await new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, 3000);
+    ch.subscribe((st) => { if (st === 'SUBSCRIBED') { ch.send({ type: 'broadcast', event: 'changed', payload: {} }).finally(() => { clearTimeout(t); resolve(); }); } });
+  });
+  sb.removeChannel(ch);
+}
+/** Dueño: mostrar u ocultar una reseña en la página pública */
+export async function setRatingPublicRemote(orderId: string, isPublic: boolean) {
+  if (!sb || status.mode !== 'owner') throw new Error('Inicia sesión de dueño para moderar reseñas');
+  const { error } = await sb.from('vc_order_ratings').update({ is_public: isPublic }).eq('order_id', orderId);
+  if (error) throw new Error(/is_public/.test(error.message) ? 'Falta ejecutar supabase/004_resenas_publicas.sql en Supabase' : error.message);
 }
 export function subscribeRatings(onChange: () => void): () => void {
   if (!sb || status.mode !== 'owner') return () => {};

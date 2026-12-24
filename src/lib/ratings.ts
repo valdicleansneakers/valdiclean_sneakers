@@ -6,10 +6,10 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { Order } from '../types';
 import { normalizeInstagram } from './format';
-import { fetchAllRatings, remoteEnabled, rpcGetRating, rpcSubmitRating, subscribeRatings, useRemoteStatus, type RatingResult, type RatingRow } from './remote';
+import { broadcastRatingsChanged, fetchAllRatings, remoteEnabled, rpcGetRating, rpcPublicRatings, rpcSubmitRating, setRatingPublicRemote, subscribePublicRatings, subscribeRatings, useRemoteStatus, type PublicReviews, type RatingResult, type RatingRow } from './remote';
 import { getState } from './store';
 
-export type { RatingRow, RatingResult };
+export type { RatingRow, RatingResult, PublicReviews };
 export const RATING_LABEL = ['', 'Malo', 'Regular', 'Bueno', 'Muy bueno', '¡Excelente!'];
 export const COMMENT_MAX = 400;
 
@@ -50,13 +50,17 @@ export async function submitRating(orderId: string, token: string, rating: numbe
       const prev = db[o.id];
       if (prev) res = { ok: true, created: false, rating: prev.rating, comment: prev.comment, created_at: prev.createdAt };
       else {
-        db[o.id] = { orderId: o.id, rating, comment: clean || null, createdAt: new Date().toISOString() };
+        db[o.id] = { orderId: o.id, rating, comment: clean || null, createdAt: new Date().toISOString(), isPublic: true };
         write(LOCAL_KEY, db);
         res = { ok: true, created: true, rating, comment: clean || null, created_at: db[o.id].createdAt };
       }
     }
   }
-  if (res.ok) { const row = toRow(orderId, res); rememberDevice(row); emit(); return { ...res, row }; }
+  if (res.ok) {
+    const row = toRow(orderId, res); rememberDevice(row); emit();
+    if (remoteEnabled && res.created) broadcastRatingsChanged().catch(() => {});
+    return { ...res, row };
+  }
   return res;
 }
 
@@ -89,7 +93,7 @@ export function useOwnerRatings(): OwnerRatings {
         const rows = await fetchAllRatings();
         if (alive) setData(summarize(rows ?? [], rows !== null));
       } else if (remote.mode === 'off') {
-        const rows = Object.values(read(LOCAL_KEY)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const rows = Object.values(read(LOCAL_KEY)).map((r) => ({ ...r, isPublic: r.isPublic ?? true })).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         if (alive) setData(summarize(rows, true));
       } else if (alive) setData(summarize([], false));
     };
@@ -106,3 +110,56 @@ export function useOwnerRatings(): OwnerRatings {
 /** Una sola carga para todo el panel (Admin la provee, las tarjetas la leen) */
 export const RatingsContext = createContext<OwnerRatings>(summarize([], true));
 export const useRatings = () => useContext(RatingsContext);
+
+/* ---------- reseñas públicas (página principal) ---------- */
+/** "Nicole González" → "Nicole G." (misma regla que vc_short_name) */
+export function shortName(name: string): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+  if (!w.length) return 'Cliente';
+  return w.length === 1 ? cap(w[0]) : `${cap(w[0])} ${w[1].charAt(0).toUpperCase()}.`;
+}
+
+function localPublic(limit: number): PublicReviews {
+  const orders = getState().orders;
+  const all = Object.values(read(LOCAL_KEY)).filter((r) => r.isPublic !== false).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return {
+    count: all.length,
+    avg: all.length ? all.reduce((s, r) => s + r.rating, 0) / all.length : 0,
+    items: all.slice(0, limit).map((r) => ({ rating: r.rating, comment: r.comment, createdAt: r.createdAt, label: shortName(orders.find((o) => o.id === r.orderId)?.customerName ?? '') })),
+  };
+}
+
+/** Reseñas visibles + promedio, actualizadas en vivo (Broadcast) y cada 60 s de respaldo */
+export function usePublicReviews(limit = 6): PublicReviews | null {
+  const [data, setData] = useState<PublicReviews | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const d = remoteEnabled ? await rpcPublicRatings(limit).catch(() => null) : localPublic(limit);
+      if (alive) setData(d);
+    };
+    load();
+    listeners.add(load);
+    const unsub = subscribePublicRatings(load);
+    const timer = setInterval(load, 60_000);
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    const onStorage = (e: StorageEvent) => { if (e.key === LOCAL_KEY) load(); };
+    document.addEventListener('visibilitychange', onVis);
+    addEventListener('storage', onStorage);
+    return () => { alive = false; listeners.delete(load); unsub(); clearInterval(timer); document.removeEventListener('visibilitychange', onVis); removeEventListener('storage', onStorage); };
+  }, [limit]);
+  return data;
+}
+
+/** Dueño: moderar (mostrar/ocultar en la página pública) */
+export async function setRatingPublic(orderId: string, isPublic: boolean) {
+  if (remoteEnabled) {
+    await setRatingPublicRemote(orderId, isPublic);
+    broadcastRatingsChanged().catch(() => {});
+  } else {
+    const db = read(LOCAL_KEY);
+    if (db[orderId]) { db[orderId] = { ...db[orderId], isPublic }; write(LOCAL_KEY, db); }
+  }
+  emit();
+}
