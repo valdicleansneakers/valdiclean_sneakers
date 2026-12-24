@@ -145,8 +145,23 @@ export interface AppState {
   settings: Settings;
   orderSeq: Record<string, number>; // por año
   results: ResultCase[];
+  /** gastos del negocio (Panel → Resumen) */
+  expenses: Expense[];
   /** Sólo en modo Supabase público: uso de cupos calculado en el servidor (no se guarda) */
   remoteUsage?: RemoteUsage;
+}
+
+export type ExpenseCategory = 'bolsas' | 'cloro' | 'kh7' | 'insumos' | 'maquinaria' | 'otro';
+
+/** Gasto del negocio (CLP) */
+export interface Expense {
+  id: string;
+  date: string; // YYYY-MM-DD
+  category: ExpenseCategory;
+  amount: number; // total en CLP
+  qty?: number; // bolsas: cantidad (amount = 350 × qty)
+  note?: string;
+  createdAt: string;
 }
 
 export interface RemoteUsage {
