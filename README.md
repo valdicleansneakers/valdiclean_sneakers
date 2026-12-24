@@ -173,3 +173,11 @@ Ejecuta **una vez** `supabase/003_calificaciones.sql` en Supabase → SQL Editor
 Crea `vc_order_ratings` (1 calificación por orden, 1–5 estrellas + comentario de hasta 400 caracteres) y las funciones
 `vc_submit_order_rating` / `vc_get_order_rating`. El cliente califica desde "Sigue tu pedido" cuando su orden está
 **Entregada**, confirmando con los últimos 4 dígitos de su WhatsApp o su @instagram; sólo el dueño puede leer las calificaciones.
+
+## Migración 004: reseñas públicas
+
+Ejecuta **una vez** `supabase/004_resenas_publicas.sql` en Supabase → SQL Editor, **después de la 003**.
+Agrega `is_public` a `vc_order_ratings` (el dueño puede ocultar reseñas desde el panel) y la función pública
+`vc_public_ratings(n)`, que entrega sólo estrellas, comentario, fecha y nombre abreviado ("Nicole G."):
+nunca teléfono, Instagram ni N° de orden. Los cambios se avisan en tiempo real por Broadcast (`vc-ratings`).
+Mientras no la ejecutes, el bloque "Clientes felices" simplemente no aparece.
