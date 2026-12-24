@@ -419,3 +419,38 @@ export function subscribeRatings(onChange: () => void): () => void {
   const ch = sb.channel('owner-vc_order_ratings').on('postgres_changes', { event: '*', schema: 'public', table: 'vc_order_ratings' }, onChange).subscribe();
   return () => { sb!.removeChannel(ch); };
 }
+
+/* ---------- notificaciones Web Push del dueño (supabase/005 + Edge Function notify-new-order) ---------- */
+export const pushFunctionUrl = URL_ ? `${URL_.replace(/\/+$/, '')}/functions/v1/notify-new-order` : '';
+
+/** Clave VAPID pública (la entrega la Edge Function); null si aún no está publicada/configurada */
+export async function getVapidPublicKey(): Promise<string | null> {
+  if (!pushFunctionUrl) return null;
+  try {
+    const r = await fetch(pushFunctionUrl, { headers: { apikey: KEY_, Authorization: `Bearer ${KEY_}` } });
+    if (!r.ok) return null;
+    return ((await r.json()) as { publicKey?: string | null }).publicKey ?? null;
+  } catch { return null; }
+}
+export async function savePushSubscription(s: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+  if (!sb || status.mode !== 'owner') throw new Error('Inicia sesión de dueño para activar notificaciones');
+  const { error } = await sb.from('vc_push_subscriptions').upsert({
+    endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth, user_agent: navigator.userAgent.slice(0, 200),
+  }, { onConflict: 'endpoint' });
+  if (error) throw new Error(/vc_push_subscriptions/.test(error.message) ? 'Falta ejecutar supabase/005_notificaciones_push.sql en Supabase' : error.message);
+}
+export async function deletePushSubscription(endpoint: string) {
+  if (!sb || status.mode !== 'owner') return;
+  await sb.from('vc_push_subscriptions').delete().eq('endpoint', endpoint);
+}
+/** Envía una notificación de prueba a los teléfonos del dueño autenticado */
+export async function sendTestPush(): Promise<{ sent: number; devices: number }> {
+  if (!sb || !pushFunctionUrl) throw new Error('Sin conexión con Supabase');
+  const { data } = await sb.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Inicia sesión de dueño');
+  const r = await fetch(pushFunctionUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY_, Authorization: `Bearer ${token}` }, body: JSON.stringify({ test: true }) });
+  const j = (await r.json().catch(() => ({}))) as { sent?: number; devices?: number; error?: string };
+  if (!r.ok) throw new Error(j.error === 'not_owner' ? 'Este usuario no es dueño' : j.error || `Error ${r.status}`);
+  return { sent: j.sent ?? 0, devices: j.devices ?? 0 };
+}
