@@ -181,3 +181,24 @@ Agrega `is_public` a `vc_order_ratings` (el dueño puede ocultar reseñas desde 
 `vc_public_ratings(n)`, que entrega sólo estrellas, comentario, fecha y nombre abreviado ("Nicole G."):
 nunca teléfono, Instagram ni N° de orden. Los cambios se avisan en tiempo real por Broadcast (`vc-ratings`).
 Mientras no la ejecutes, el bloque "Clientes felices" simplemente no aparece.
+
+## Notificaciones push de reservas nuevas (migración 005 + Edge Function)
+
+Al entrar una reserva en `vc_orders`, la base llama a la Edge Function `notify-new-order`, que envía
+una notificación Web Push a los teléfonos del dueño ("🧼 Nueva reserva VC-…", pares y punto/horario de recepción).
+Al tocarla se abre el panel. Sin WhatsApp automático. La vista pública nunca pide permiso de notificaciones.
+
+1. **Edge Function** — Supabase → Edge Functions → *Deploy a new function* → *Via Editor*, nombre
+   `notify-new-order`, pega `supabase/functions/notify-new-order/index.ts` y despliega.
+   En los detalles de la función **desactiva "Verify JWT"** (el trigger de la base no envía JWT; la función
+   sólo avisa por órdenes reales creadas hace < 15 min, una vez por orden).
+2. **Secretos** — Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`
+   (`https://valdiclean-sneakers.vercel.app`). Claves nuevas: `npx web-push generate-vapid-keys`.
+   La clave privada no se sube a GitHub.
+3. **SQL** — ejecuta `supabase/005_notificaciones_push.sql` en el SQL Editor (si usas otro proyecto,
+   cambia la URL de la función dentro del archivo).
+4. **Teléfono del dueño** — Panel del dueño → "Activar notificaciones en este teléfono" → *Probar*.
+   En iPhone primero hay que agregar la app a la pantalla de inicio (iOS 16.4 o superior).
+
+Sin permiso o sin soporte, el panel igual avisa en tiempo real: bandeja "Reservas nuevas", sonido,
+vibración y contador en el título / ícono de la app.
