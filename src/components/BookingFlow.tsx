@@ -13,6 +13,7 @@ import CartStep from './CartStep';
 import Confirmation from './Confirmation';
 import CustomerStep, { useCustomerLookup } from './CustomerStep';
 import SummaryStep from './SummaryStep';
+import Services from './Services';
 import Results from './Results';
 import WhatsAppShare from './WhatsAppShare';
 import ShareActions from './ShareActions';
@@ -204,6 +205,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   return (
     <>
+      <Services />
       <Results onPick={pickResult} />
 
       <p className="text-sm text-slate-500 mb-3">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
