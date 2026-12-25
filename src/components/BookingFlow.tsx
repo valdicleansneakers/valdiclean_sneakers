@@ -211,12 +211,34 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const s4 = allOk ? 'Todo listo para agendar ✓' : `Falta${missing.length > 1 ? 'n' : ''} ${missing.length} dato${missing.length > 1 ? 's' : ''}`;
   const reg = (id: BlockId) => (el: HTMLElement | null) => { refs.current[id] = el; };
 
+  const summary = (
+    <>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <p className="text-[11px] text-slate-500 leading-none">{cart.length} par{cart.length !== 1 ? 'es' : ''}{totals.descuentoFidelidad > 0 ? ' · 5º gratis' : ''}</p>
+              <PackBadge pairs={cart.length} compact />
+            </div>
+            <p className="text-xl font-black text-brand-navy leading-tight">
+              {formatCLP(totals.totalFinal)}
+              {totals.descuentoFidelidad + totals.descuentoPack15 > 0 && <span className="ml-1.5 text-xs font-semibold text-slate-400 line-through">{formatCLP(totals.subtotalBruto)}</span>}
+            </p>
+            <p className={`text-[11px] truncate ${allOk ? 'text-emerald-600' : 'text-[#a77400]'}`}>{allOk ? 'Listo para agendar' : missing.find((m) => m.block !== 1)?.text}</p>
+          </div>
+          <button className="btn-primary" onClick={() => openBlock(4)}>Ver resumen <ArrowRight size={18} /></button>
+    </>
+  );
+
   return (
     <>
-      <Reviews />
-      <Services />
-      <Results onPick={pickResult} />
+    {/* Móvil: una columna (igual que siempre). Escritorio (lg): vitrina a la izquierda y reserva fija a la derecha */}
+    <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
+      <div className="flex flex-col lg:col-span-7 min-w-0">
+        <Reviews />
+        <div className="lg:order-1"><Services /></div>
+        <Results onPick={pickResult} />
+      </div>
 
+      <aside className="lg:col-span-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1 lg:-mr-1 scroll-smooth" aria-label="Reserva">
       <p className="text-sm text-slate-500 mb-3">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
 
       <div className="space-y-3 pb-2">
@@ -282,22 +304,20 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
         </Block>
       </div>
 
-      {/* Barra inferior fija */}
+      {/* Escritorio: resumen dentro de la columna de reserva (no tapa contenido) */}
+      {cart.length > 0 && (
+        <div className="hidden lg:block sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-brand-bg via-brand-bg to-transparent">
+          <div className="card p-3.5 border-2 border-brand-blue/30 flex items-center gap-3">{summary}</div>
+        </div>
+      )}
+      </aside>
+    </div>
+
+      {/* Barra inferior fija (sólo móvil/tablet) */}
       <div ref={barRef} aria-hidden={!showBar}
-        className={`fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe transition-transform duration-300 ${showBar ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`}>
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe transition-transform duration-300 ${showBar ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`}>
         <div className="max-w-xl mx-auto px-4 pt-3 flex items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <p className="text-[11px] text-slate-500 leading-none">{cart.length} par{cart.length !== 1 ? 'es' : ''}{totals.descuentoFidelidad > 0 ? ' · 5º gratis' : ''}</p>
-              <PackBadge pairs={cart.length} compact />
-            </div>
-            <p className="text-xl font-black text-brand-navy leading-tight">
-              {formatCLP(totals.totalFinal)}
-              {totals.descuentoFidelidad + totals.descuentoPack15 > 0 && <span className="ml-1.5 text-xs font-semibold text-slate-400 line-through">{formatCLP(totals.subtotalBruto)}</span>}
-            </p>
-            <p className={`text-[11px] truncate ${allOk ? 'text-emerald-600' : 'text-[#a77400]'}`}>{allOk ? 'Listo para agendar' : missing.find((m) => m.block !== 1)?.text}</p>
-          </div>
-          <button className="btn-primary" onClick={() => openBlock(4)}>Ver resumen <ArrowRight size={18} /></button>
+          {summary}
         </div>
       </div>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} />

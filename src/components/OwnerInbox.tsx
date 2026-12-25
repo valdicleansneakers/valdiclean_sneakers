@@ -9,7 +9,7 @@ import { useAppState } from '../lib/store';
 type Notify = (m: string, k?: 'ok' | 'error') => void;
 
 /** Activar Web Push en este teléfono (sólo panel del dueño; el permiso se pide al tocar el botón) */
-function PushControl({ notify, compact }: { notify: Notify; compact: boolean }) {
+function PushControl({ notify, compact, boxed = false }: { notify: Notify; compact: boolean; boxed?: boolean }) {
   const [st, setSt] = useState<PushState>('checking');
   const [busy, setBusy] = useState(false);
   const refresh = () => getPushState().then(setSt).catch(() => setSt('unsupported'));
@@ -20,8 +20,9 @@ function PushControl({ notify, compact }: { notify: Notify; compact: boolean }) 
   };
 
   if (st === 'checking' || st === 'no-server') return null;
+  const box = (el: JSX.Element) => (boxed ? <div className="card px-3 py-2.5 mb-3">{el}</div> : el);
   if (st === 'on') {
-    return (
+    return box(
       <div className={`flex items-center gap-2 text-xs ${compact ? '' : 'pt-2 border-t border-slate-100'}`}>
         <BellRing size={14} className="text-emerald-600 shrink-0" />
         <span className="flex-1 text-slate-600">Notificaciones activas en este teléfono</span>
@@ -38,7 +39,7 @@ function PushControl({ notify, compact }: { notify: Notify; compact: boolean }) 
     'needs-install': 'En iPhone: toca Compartir → “Agregar a pantalla de inicio”, abre la app desde ese ícono y vuelve aquí para activar las notificaciones.',
     unsupported: 'Este navegador no permite notificaciones push. Te avisamos con sonido y contador cuando la app está abierta.',
   };
-  return (
+  return box(
     <div className={`space-y-1.5 ${compact ? '' : 'pt-2 border-t border-slate-100'}`}>
       {st === 'off' && (
         <button className="btn-navy w-full py-2.5 text-sm" disabled={busy} onClick={() => run(enablePush, '¡Listo! Te avisaremos cada reserva nueva en este teléfono')}>
@@ -57,7 +58,7 @@ export default function OwnerInbox({ notify }: { notify: Notify }) {
   useInboxAlerts(fresh, (o) => notify(`🔔 Nueva reserva ${o.id} · ${o.pairs.length} par${o.pairs.length === 1 ? '' : 'es'}`));
 
   if (!fresh.length) {
-    return <div className="card px-3 py-2.5 mb-3"><PushControl notify={notify} compact /></div>;
+    return <PushControl notify={notify} compact boxed />;
   }
   return (
     <section className="card p-3 mb-3 border-2 border-brand-amber/70 space-y-2 animate-fade-up" aria-label="Reservas nuevas" aria-live="polite">

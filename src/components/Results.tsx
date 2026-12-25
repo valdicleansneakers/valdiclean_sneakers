@@ -160,7 +160,7 @@ export default function Results({ onPick }: { onPick: (r: ResultCase) => void })
         {results.map((r, i) => {
           const price = pairPrice({ id: r.id, service: r.service, extras: r.extras, note: '' });
           return (
-            <article key={r.id} aria-label={`Resultado ${i + 1} de ${n}`} className="snap-center flex-shrink-0 w-[90vw] max-w-[540px] sm:w-[70%] card p-1.5 min-w-0">
+            <article key={r.id} aria-label={`Resultado ${i + 1} de ${n}`} className="snap-center flex-shrink-0 w-[90vw] max-w-[540px] sm:w-[70%] lg:w-[78%] lg:max-w-[460px] card p-1.5 min-w-0">
               <BeforeAfter before={r.before} after={r.after} title={r.title} focusBefore={r.focusBefore} focusAfter={r.focusAfter} onExpand={() => setViewing(r)} />
               <div className="px-2 pt-2.5 pb-1.5">
                 <div className="flex items-start justify-between gap-2">
