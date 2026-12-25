@@ -114,10 +114,33 @@ export default function Results({ onPick }: { onPick: (r: ResultCase) => void })
   const results = useStore((s) => s.results).filter((r) => r.visible);
   const track = useRef<HTMLDivElement>(null);
   const [viewing, setViewing] = useState<ResultCase | null>(null);
-  if (results.length === 0) return null;
-  const scrollBy = (dir: number) => {
-    const el = track.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
+  const [active, setActive] = useState(0);
+  const raf = useRef(0);
+  const n = results.length;
+  useEffect(() => { if (active > n - 1) setActive(Math.max(0, n - 1)); }, [n, active]);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  if (n === 0) return null;
+
+  const cards = () => Array.from(track.current?.children ?? []) as HTMLElement[];
+  /** centra la tarjeta i (botones numéricos y flechas) */
+  const goTo = (i: number) => {
+    const el = track.current, card = cards()[i];
+    if (!el || !card) return;
+    setActive(i);
+    el.scrollTo({ left: card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' });
+  };
+  const scrollBy = (dir: number) => goTo(Math.min(n - 1, Math.max(0, active + dir)));
+  /** si el cliente desliza con el dedo, el número activo sigue a la tarjeta más centrada */
+  const onScroll = () => {
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const el = track.current;
+      if (!el) return;
+      const mid = el.scrollLeft + el.clientWidth / 2;
+      let best = 0, dist = Infinity;
+      cards().forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < dist) { dist = d; best = i; } });
+      setActive(best);
+    });
   };
 
   return (
@@ -133,11 +156,11 @@ export default function Results({ onPick }: { onPick: (r: ResultCase) => void })
         </div>
       </div>
       <div ref={track} className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-1"
-        onKeyDown={(e) => { if (e.key === 'ArrowRight') scrollBy(1); if (e.key === 'ArrowLeft') scrollBy(-1); }}>
-        {results.map((r) => {
+        onScroll={onScroll} onKeyDown={(e) => { if (e.key === 'ArrowRight') scrollBy(1); if (e.key === 'ArrowLeft') scrollBy(-1); }}>
+        {results.map((r, i) => {
           const price = pairPrice({ id: r.id, service: r.service, extras: r.extras, note: '' });
           return (
-            <article key={r.id} className="snap-center flex-shrink-0 w-[90vw] max-w-[540px] sm:w-[70%] card p-1.5 min-w-0">
+            <article key={r.id} aria-label={`Resultado ${i + 1} de ${n}`} className="snap-center flex-shrink-0 w-[90vw] max-w-[540px] sm:w-[70%] card p-1.5 min-w-0">
               <BeforeAfter before={r.before} after={r.after} title={r.title} focusBefore={r.focusBefore} focusAfter={r.focusAfter} onExpand={() => setViewing(r)} />
               <div className="px-2 pt-2.5 pb-1.5">
                 <div className="flex items-start justify-between gap-2">
@@ -158,6 +181,19 @@ export default function Results({ onPick }: { onPick: (r: ResultCase) => void })
           );
         })}
       </div>
+      {n > 1 && (
+        <div className="flex justify-center flex-wrap gap-1.5 mt-2.5" role="group" aria-label="Elegir resultado">
+          {results.map((r, i) => (
+            <button key={r.id} type="button" onClick={() => goTo(i)} aria-current={i === active ? 'true' : undefined}
+              aria-label={`Ver resultado ${i + 1}: ${r.title}`}
+              className={`min-w-9 h-9 px-2 rounded-full text-sm font-extrabold tabular-nums transition active:scale-90 ${i === active
+                ? 'bg-brand-blue text-white shadow-md ring-2 ring-brand-cyan/40'
+                : 'bg-white text-brand-navy border border-slate-200 shadow-sm'}`}>
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       {viewing && <PhotoLightbox item={viewing} onClose={() => setViewing(null)} />}
     </section>
   );

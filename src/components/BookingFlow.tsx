@@ -56,6 +56,12 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const state = useAppState();
   const [open, setOpen] = useState<Set<BlockId>>(() => new Set<BlockId>([1]));
   const [cart, setCart] = useState<CartPair[]>([]);
+  // la barra inferior aparece sólo después de abrir "Zapatillas y Precios" y con al menos 1 par
+  const [seenCart, setSeenCart] = useState(false);
+  useEffect(() => { if (open.has(1)) setSeenCart(true); }, [open]);
+  const showBar = cart.length > 0 && (seenCart || open.has(1));
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { barRef.current?.toggleAttribute('inert', !showBar); }, [showBar]); // oculta: sin foco ni toques
   const [date, setDate] = useState<string | null>(null);
   const [receptionSlot, setReceptionSlot] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('');
@@ -277,7 +283,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
       </div>
 
       {/* Barra inferior fija */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
+      <div ref={barRef} aria-hidden={!showBar}
+        className={`fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe transition-transform duration-300 ${showBar ? 'translate-y-0' : 'translate-y-full pointer-events-none'}`}>
         <div className="max-w-xl mx-auto px-4 pt-3 flex items-center gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -288,7 +295,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
               {formatCLP(totals.totalFinal)}
               {totals.descuentoFidelidad + totals.descuentoPack15 > 0 && <span className="ml-1.5 text-xs font-semibold text-slate-400 line-through">{formatCLP(totals.subtotalBruto)}</span>}
             </p>
-            <p className={`text-[11px] truncate ${allOk ? 'text-emerald-600' : 'text-[#a77400]'}`}>{allOk ? 'Listo para agendar' : missing[0]?.text}</p>
+            <p className={`text-[11px] truncate ${allOk ? 'text-emerald-600' : 'text-[#a77400]'}`}>{allOk ? 'Listo para agendar' : missing.find((m) => m.block !== 1)?.text}</p>
           </div>
           <button className="btn-primary" onClick={() => openBlock(4)}>Ver resumen <ArrowRight size={18} /></button>
         </div>
