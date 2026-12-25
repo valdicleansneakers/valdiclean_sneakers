@@ -1,10 +1,15 @@
-import { Instagram, Lock, Search, Smartphone } from 'lucide-react';
+import { Instagram, Lock, MessageCircle, Search, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Admin from './components/Admin';
 import BookingFlow from './components/BookingFlow';
 import InstallPrompt from './components/InstallPrompt';
 import { BrandLockup } from './components/Brand';
 import Tracking from './components/Tracking';
+import { useAppState } from './lib/store';
+
+/** Prueba social de la cabecera (edítala aquí si cambia la cifra) */
+const SOCIAL_PROOF = 'Más de 500 zapatillas limpiadas';
+const cupos = (n: number) => `Cupos limitados: ${n} ${n === 1 ? 'par' : 'pares'} por día`;
 
 type View = 'reservas' | 'admin' | 'seguimiento';
 /** Rutas: #admin, #seguimiento o ?orden=VC-2026-XXXX (link del PDF/WhatsApp) */
@@ -16,6 +21,12 @@ export default function App() {
   const [view, setView] = useState<View>(viewFromUrl);
   const [installOpen, setInstallOpen] = useState(false);
   const admin = view === 'admin';
+  const { settings } = useAppState();
+  const cap = Math.max(1, settings.dailyCapacity || 1);
+  const wa = (settings.businessWhatsapp || '').replace(/\D/g, '');
+  // reservas y panel usan todo el ancho en escritorio; el seguimiento sigue angosto y centrado
+  const wide = view !== 'seguimiento';
+  const box = `max-w-xl mx-auto px-4 ${wide ? 'lg:max-w-6xl lg:px-6' : ''}`;
   useEffect(() => {
     const h = () => setView(viewFromUrl());
     window.addEventListener('hashchange', h);
@@ -33,19 +44,30 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <header className="bg-brand-navy text-white">
-        <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-2">
+        <div className={`${box} py-3 flex items-center gap-2`}>
           <button onClick={() => go(false)} className="flex-1 min-w-0 flex" aria-label="Valdiclean Sneakers, ir al inicio">
             <BrandLockup tone="dark" />
           </button>
-          <div className="flex items-center shrink-0 -mr-1.5">
+          {/* escritorio: accesos rápidos */}
+          <nav className="hidden lg:flex items-center gap-1.5 shrink-0" aria-label="Accesos rápidos">
+            <a href="https://instagram.com/valdiclean_sneakers" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-white/10"><Instagram size={17} /> Instagram</a>
+            {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent('Hola Valdiclean Sneakers 👋')}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-white/10"><MessageCircle size={17} /> WhatsApp</a>}
+            <button onClick={() => setInstallOpen(true)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-white/10"><Smartphone size={17} /> Instalar</button>
+            {!admin && (
+              <button onClick={() => go('seguimiento')} className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-brand-amber text-brand-navy px-4 py-2 text-sm font-extrabold hover:brightness-105">
+                <Search size={16} /> Sigue tu pedido
+              </button>
+            )}
+          </nav>
+          <div className="flex lg:hidden items-center shrink-0 -mr-1.5">
             <button onClick={() => setInstallOpen(true)} className="p-1.5 min-[380px]:p-2 rounded-full hover:bg-white/10" aria-label="Instalar app"><Smartphone size={20} /></button>
             <a href="https://instagram.com/valdiclean_sneakers" target="_blank" rel="noopener noreferrer" className="p-1.5 min-[380px]:p-2 rounded-full hover:bg-white/10" aria-label="Instagram"><Instagram size={20} /></a>
           </div>
         </div>
         {!admin && (
-          <div className="max-w-xl mx-auto px-4 pb-4">
+          <div className={`${box} pb-4 lg:hidden`}>
             <p className="text-xl font-extrabold leading-snug">Tus zapatillas como nuevas en 3 días 👟✨</p>
-            <p className="text-sm text-white/75">Agenda en minutos. Cupos limitados: 5 pares por día.</p>
+            <p className="text-sm text-white/75">Agenda en minutos. {cupos(cap)}.</p>
             {view === 'reservas' && (
               <button onClick={() => go('seguimiento')} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 px-3.5 py-2 text-sm font-bold">
                 <Search size={15} /> Sigue tu pedido
@@ -53,14 +75,20 @@ export default function App() {
             )}
           </div>
         )}
+        {/* escritorio: una sola línea de prueba social (sin titular grande) */}
+        {view === 'reservas' && (
+          <div className="hidden lg:block border-t border-white/10">
+            <p className={`${box} py-2.5 text-sm text-white/80`}>⭐ {SOCIAL_PROOF} · {cupos(cap)}.</p>
+          </div>
+        )}
       </header>
 
-      <main className="max-w-xl mx-auto px-4 py-5">
+      <main className={`${box} py-5 lg:py-8`}>
         {view === 'admin' && <Admin onExit={() => go(false)} />}
         {view === 'seguimiento' && <Tracking initialQuery={orderParam()} onBack={() => go('reservas')} />}
         {view === 'reservas' && <BookingFlow onTrack={() => go('seguimiento')} />}
         {view === 'reservas' && (
-          <footer className="text-center text-xs text-slate-400 pt-8 pb-32 space-y-1">
+          <footer className="text-center text-xs text-slate-400 pt-8 pb-32 lg:pb-10 space-y-1">
             <p>@valdiclean_sneakers · Valdivia, Chile</p>
             <button className="inline-flex items-center gap-1 hover:text-brand-blue" onClick={() => go(true)}><Lock size={12} /> Acceso dueño</button>
           </footer>
