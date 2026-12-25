@@ -234,7 +234,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
     <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
       <div className="flex flex-col lg:col-span-7 min-w-0">
         <Reviews />
-        <div className="lg:order-1"><Services /></div>
+        <Services />
         <Results onPick={pickResult} />
       </div>
 
