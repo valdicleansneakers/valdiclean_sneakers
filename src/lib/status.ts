@@ -55,13 +55,16 @@ export function progressRatio(o: Trackable): number {
 export const lastUpdate = (o: Trackable) => o.statusHistory?.[o.statusHistory.length - 1]?.at ?? o.createdAt;
 
 /** Base pública de la app para links (setting publicUrl, o la URL actual si es web) */
+/** Dirección pública oficial (se usa si no hay otra configurada en Ajustes) */
+export const DEFAULT_PUBLIC_URL = 'https://valdiclean-sneakers.vercel.app';
 export function publicBase(settings: Pick<Settings, 'publicUrl'>): string {
   const fromSetting = (settings.publicUrl || '').trim().replace(/\/+$/, '');
   if (fromSetting) return fromSetting;
-  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+  // en la app publicada se usa su propia dirección; en la APK, vistas previas o localhost, la oficial
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && /valdiclean/i.test(location.hostname)) {
     return (location.origin + location.pathname).replace(/\/index\.html$/, '').replace(/\/+$/, '');
   }
-  return '';
+  return DEFAULT_PUBLIC_URL;
 }
 /** Link "Sigue tu pedido" (?orden=VC-2026-XXXX). '' si no hay URL pública conocida */
 export function trackingUrl(settings: Pick<Settings, 'publicUrl'>, orderId: string): string {
@@ -71,21 +74,44 @@ export function trackingUrl(settings: Pick<Settings, 'publicUrl'>, orderId: stri
 
 /** Mensaje pre-armado para avisar al cliente según el estado */
 export function statusMessage(o: Order, settings: Pick<Settings, 'publicUrl'>, note?: string): string {
-  const name = o.customerName.split(' ')[0];
+  const name = o.customerName.trim().split(/\s+/)[0] || '';
   const n = (note ?? o.statusNote ?? '').trim();
-  const entrega = `${formatLong(o.deliveryDate)}, ${o.deliverySlot} en ${pointLabel(o.deliveryPoint)}`;
-  const body: Record<OrderStatus, string> = {
-    agendado: `tu orden ${o.id} está agendada ✅. Te esperamos el ${formatLong(o.receptionDate)}, ${o.receptionSlot} en ${pointLabel(o.receptionPoint)}.`,
-    atrasado: `tu orden ${o.id} viene con un pequeño atraso ⏳.${n ? ` ${n}.` : ''} Te avisamos apenas esté lista.`,
-    avanzando: `ya recibimos tus zapatillas de la orden ${o.id} y están avanzando 👟.`,
-    limpiando: `tus zapatillas de la orden ${o.id} están en limpieza 🧼✨.`,
-    listo: `¡tu orden ${o.id} está lista para entrega! 🎉 Te esperamos el ${entrega}.`,
-    entregado: `tu orden ${o.id} fue entregada. ¡Gracias por confiar en Valdiclean! 🙌 Tu pedido ya suma a tu tarjeta Club Valdiclean.`,
-    cancelado: `tu orden ${o.id} fue cancelada. Si tienes dudas, escríbenos.`,
-  };
-  const lines = [`Hola ${name} 👋, te escribimos de Valdiclean Sneakers: ${body[o.status]}`];
-  if (n && o.status !== 'atrasado') lines.push(`Nota: ${n}`);
+  const cita = (date: string, slot: string, point: string) => [
+    `📅 ${cap(formatLong(date))}`,
+    `🕒 Tramo: ${slot}`,
+    `📍 ${pointLabel(point)}`,
+  ];
+  const ASK = '¿A qué hora exacta crees llegar dentro del tramo? Respóndenos para coordinar 🙌';
+
+  const lines: string[] = [`Hola${name ? ` ${name}` : ''} 👋, te escribimos de Valdiclean Sneakers.`];
+  switch (o.status) {
+    case 'agendado':
+      lines.push(`Tu orden ${o.id} está agendada ✅. Te esperamos para la recepción:`, ...cita(o.receptionDate, o.receptionSlot, o.receptionPoint), '', ASK);
+      break;
+    case 'atrasado':
+      lines.push(`Tu orden ${o.id} viene con un pequeño atraso ⏳.${n ? ` ${n}.` : ''}`, 'La entrega queda para:', ...cita(o.deliveryDate, o.deliverySlot, o.deliveryPoint), '', ASK);
+      break;
+    case 'listo':
+      lines.push(`¡Tu orden ${o.id} está lista para entrega! 🎉 Te esperamos:`, ...cita(o.deliveryDate, o.deliverySlot, o.deliveryPoint), '', ASK);
+      break;
+    case 'avanzando':
+      lines.push(`Ya recibimos tus zapatillas de la orden ${o.id} y están avanzando 👟.`);
+      break;
+    case 'limpiando':
+      lines.push(`Tus zapatillas de la orden ${o.id} están en limpieza 🧼✨.`);
+      break;
+    case 'entregado':
+      lines.push(`Tu orden ${o.id} fue entregada. ¡Gracias por confiar en Valdiclean! 🙌 Tu pedido ya suma a tu tarjeta Club Valdiclean.`);
+      break;
+    case 'cancelado':
+      lines.push(`Tu orden ${o.id} fue cancelada. Si tienes dudas, escríbenos.`);
+      break;
+  }
+  if (n && o.status !== 'atrasado') lines.push(`📝 Nota: ${n}`);
   const url = trackingUrl(settings, o.id);
-  if (url && o.status !== 'cancelado') lines.push(`🔎 Sigue tu pedido: ${url}`);
+  if (url && o.status !== 'cancelado') {
+    lines.push('', o.status === 'entregado' ? `⭐ Cuéntanos cómo quedó: ${url}` : `🔎 Sigue tu pedido: ${url}`);
+  }
   return lines.join('\n');
 }
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
