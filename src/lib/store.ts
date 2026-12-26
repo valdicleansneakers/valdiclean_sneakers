@@ -29,6 +29,8 @@ export function migrate(raw: AppState): AppState {
       ...o, status,
       statusHistory: Array.isArray(o.statusHistory) && o.statusHistory.length ? o.statusHistory : [{ status, at: o.createdAt }],
       receptionPoint: o.receptionPoint ?? '', deliveryPoint: o.deliveryPoint ?? '', packDiscount: o.packDiscount ?? 0, instagram: o.instagram ?? '',
+      // pedidos marcados "Pagado" antes de existir los abonos: el abono es el total
+      ...(o.paid && o.paidAmount == null ? { paidAmount: o.total } : {}),
     };
   });
   s.customers = (s.customers ?? []).map((c) => {
@@ -276,7 +278,32 @@ function reviewOrders(s: AppState): AppState {
 export const reviewCount = (s: AppState) => s.orders.filter((o) => o.scheduleReview && o.status !== 'cancelado' && o.status !== 'entregado').length;
 
 export function togglePaid(orderId: string) {
-  set({ ...state, orders: state.orders.map((o) => (o.id === orderId ? { ...o, paid: !o.paid } : o)) });
+  // "Pagado" deja el abono en el total; desmarcarlo vuelve a saldo completo
+  set({ ...state, orders: state.orders.map((o) => (o.id === orderId ? { ...o, paid: !o.paid, paidAmount: !o.paid ? o.total : 0 } : o)) });
+}
+
+/** Registra cuánto lleva abonado el cliente (CLP). Si cubre el total queda "Pagado". */
+export function setPaidAmount(orderId: string, amount: number) {
+  set({
+    ...state,
+    orders: state.orders.map((o) => {
+      if (o.id !== orderId) return o;
+      const a = Math.min(o.total, Math.max(0, Math.round(amount || 0)));
+      return { ...o, paidAmount: a, paid: o.total > 0 && a >= o.total };
+    }),
+  });
+}
+
+/** Hora exacta acordada (HH:MM) para la próxima cita; '' la quita */
+export function setAgreedTime(orderId: string, time: string, forMeeting: 'recepcion' | 'entrega') {
+  set({
+    ...state,
+    orders: state.orders.map((o) => {
+      if (o.id !== orderId) return o;
+      if (!time) { const { agreedTime: _t, agreedFor: _f, ...rest } = o; return rest as Order; }
+      return { ...o, agreedTime: time, agreedFor: forMeeting };
+    }),
+  });
 }
 
 /* ---------- Ajustes / datos ---------- */
