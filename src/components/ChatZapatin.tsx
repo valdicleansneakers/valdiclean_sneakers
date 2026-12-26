@@ -67,9 +67,11 @@ export default function ChatZapatin({ onTrack, onBook }: { onTrack: (code?: stri
     <>
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label="Abrir Chat Zapatín, asistente de Valdiclean Sneakers"
-          className="zapatin-fab fixed right-3 lg:right-6 z-40 h-12 pl-2 pr-3.5 rounded-full bg-brand-navy text-white shadow-lg shadow-brand-navy/30 border-2 border-white/80 flex items-center gap-1.5 hover:brightness-110 active:scale-95 transition-[bottom,transform]">
-          <span className="w-8 h-8 rounded-full bg-white grid place-items-center text-lg" aria-hidden="true">👟</span>
-          <span className="text-sm font-extrabold">Zapatín</span>
+          className="zapatin-fab fixed z-40 bg-brand-navy text-white shadow-lg shadow-brand-navy/30 hover:brightness-110 active:scale-95 transition
+            right-0 top-[56%] w-7 py-2.5 rounded-l-xl flex flex-col items-center gap-1.5 border border-r-0 border-white/70
+            lg:top-auto lg:right-6 lg:w-auto lg:h-12 lg:py-0 lg:pl-2 lg:pr-3.5 lg:rounded-full lg:flex-row lg:border-2 lg:border-r-2">
+          <span className="text-sm lg:w-8 lg:h-8 lg:rounded-full lg:bg-white lg:grid lg:place-items-center lg:text-lg" aria-hidden="true">👟</span>
+          <span className="text-[11px] font-extrabold tracking-wide [writing-mode:vertical-rl] rotate-180 lg:[writing-mode:horizontal-tb] lg:rotate-0 lg:text-sm lg:tracking-normal">Zapatín</span>
         </button>
       )}
 

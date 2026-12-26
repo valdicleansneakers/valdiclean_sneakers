@@ -56,6 +56,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const state = useAppState();
   const [open, setOpen] = useState<Set<BlockId>>(() => new Set<BlockId>([1]));
   const [cart, setCart] = useState<CartPair[]>([]);
+  const desktop = useIsDesktop();
   // la barra inferior aparece sólo después de abrir "Zapatillas y Precios" y con al menos 1 par
   const [seenCart, setSeenCart] = useState(false);
   useEffect(() => { if (open.has(1)) setSeenCart(true); }, [open]);
@@ -230,20 +231,11 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
     </>
   );
 
-  return (
+  const intro = (
+    <p className="text-sm text-slate-500 mb-3 pr-16 lg:pr-0">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
+  );
+  const blocksTop = (
     <>
-    {/* Móvil: una columna (igual que siempre). Escritorio (lg): vitrina a la izquierda y reserva fija a la derecha */}
-    <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
-      <div className="flex flex-col lg:col-span-7 min-w-0">
-        <Reviews />
-        <Services />
-        <Results onPick={pickResult} />
-      </div>
-
-      <aside className="lg:col-span-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1 lg:-mr-1 scroll-smooth" aria-label="Reserva">
-      <p className="text-sm text-slate-500 mb-3">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
-
-      <div className="space-y-3 pb-2">
         <HowToBook dailyCapacity={dailyCapacity} onStart={() => openBlock(1)} />
         <Block id={1} title="Zapatillas y Precios" icon={ShoppingBag} summary={s1} done={pairsOk} open={open.has(1)} onToggle={() => toggle(1)} innerRef={reg(1)}>
           <CartStep redeemLoyalty={redeem} cart={cart} setCart={setCart} maxPairs={maxPairs} dailyCapacity={dailyCapacity} date={date} onOpenDate={() => openBlock(2)} />
@@ -262,6 +254,10 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
             receptionPoint={receptionPoint} setReceptionPoint={setReceptionPoint} deliveryPoint={deliveryPoint} setDeliveryPoint={setDeliveryPoint} />
         </Block>
 
+    </>
+  );
+  const blocksBottom = (
+    <>
         <Block id={3} title="Tus Datos" icon={UserRound} summary={s3} done={contactOk} open={open.has(3)} onToggle={() => toggle(3)} innerRef={reg(3)}>
           <CustomerStep {...{ name, setName, phone, setPhone, instagram, setInstagram, notes, setNotes, cart, redeemLoyalty, setRedeemLoyalty }} />
         </Block>
@@ -304,8 +300,27 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
             </div>
           </div>
         </Block>
+    </>
+  );
+
+  return (
+    <>
+    {/* Escritorio (lg): vitrina a la izquierda y reserva fija a la derecha (sin cambios).
+        Móvil: la reserva va primero (Bloques 1 y 2), luego la confianza y al final Bloques 3 y 4. */}
+    {desktop ? (
+    <div className="grid grid-cols-12 gap-8 items-start">
+      <div className="flex flex-col col-span-7 min-w-0">
+        <Reviews />
+        <Services />
+        <Results onPick={pickResult} />
       </div>
 
+      <aside className="col-span-5 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pr-1 -mr-1 scroll-smooth" aria-label="Reserva">
+      {intro}
+      <div className="space-y-3 pb-2">
+        {blocksTop}
+        {blocksBottom}
+      </div>
       {/* Escritorio: resumen dentro de la columna de reserva (no tapa contenido) */}
       {cart.length > 0 && (
         <div className="hidden lg:block sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-brand-bg via-brand-bg to-transparent">
@@ -314,6 +329,20 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
       )}
       </aside>
     </div>
+    ) : (
+    <>
+      <div aria-label="Reserva">
+        {intro}
+        <div className="space-y-3 pb-2">{blocksTop}</div>
+      </div>
+      <div className="mt-6">
+        <Results onPick={pickResult} />
+        <Reviews />
+        <Services />
+      </div>
+      <div className="space-y-3 pb-2">{blocksBottom}</div>
+    </>
+    )}
 
       {/* Barra inferior fija (sólo móvil/tablet) */}
       <div ref={barRef} aria-hidden={!showBar}
@@ -325,4 +354,17 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} />
     </>
   );
+}
+
+/** true en pantallas de escritorio (≥ 1024 px, el breakpoint lg de Tailwind); se actualiza al cambiar el ancho */
+function useIsDesktop() {
+  const q = '(min-width: 1024px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    on(); mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
 }
