@@ -8,9 +8,6 @@ import { clearScheduleReview, setOrderNote, setOrderStatus, togglePaid, useAppSt
 import { whatsappLink } from '../lib/whatsapp';
 import { StatusBadge } from './ui';
 import { copyText } from './WhatsAppShare';
-import { OrderRatingBadge } from './Rating';
-import { useRatings } from '../lib/ratings';
-import { markSeen, useIsNew } from '../lib/inbox';
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '');
@@ -23,9 +20,6 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
   const [copied, setCopied] = useState(false);
   const customer = state.customers.find((c) => c.id === o.customerId);
   const message = statusMessage(o, state.settings, note);
-  const ratings = useRatings();
-  const rating = ratings.byId[o.id];
-  const fresh = useIsNew(o);
   const tUrl = trackingUrl(state.settings, o.id);
   const done = o.status === 'cancelado';
 
@@ -42,7 +36,7 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
 
   return (
     <div className={`card p-3.5 ${done ? 'opacity-50' : ''} ${o.status === 'atrasado' ? 'border-red-200' : ''}`}>
-      <button className="w-full text-left" onClick={() => { setOpen(!open); if (fresh) markSeen(o.id); }} aria-expanded={open}>
+      <button className="w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-brand-blue">{o.id}</p>
@@ -65,8 +59,6 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
           <StatusBadge status={o.status} />
           {o.scheduleReview && <span className="chip bg-red-100 text-red-700"><AlertTriangle size={11} /> Revisar horario</span>}
-          {fresh && <span className="chip bg-brand-amber text-brand-navy">● Nueva</span>}
-          {rating && <span className="chip bg-brand-amber/20 text-[#7a5600]" title={rating.comment ?? undefined}>★ {rating.rating}/5{rating.comment ? ' 💬' : ''}</span>}
           <ChevronDown size={16} className={`ml-auto text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
         </div>
         {o.statusNote && <p className="mt-1 text-xs text-slate-600">💬 {o.statusNote}</p>}
@@ -148,9 +140,6 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
               {!tUrl && <p className="text-[11px] text-[#8a6200]">Para incluir el link “Sigue tu pedido”, configura la URL pública en Ajustes.</p>}
             </div>
           )}
-
-          {rating && <OrderRatingBadge r={rating} />}
-          {o.status === 'entregado' && !rating && ratings.online && <p className="text-[11px] text-slate-400">Sin calificación del cliente todavía.</p>}
 
           {/* Historial de estados */}
           <details className="text-xs">
