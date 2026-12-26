@@ -232,11 +232,13 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   );
 
   const intro = (
-    <p className="text-sm text-slate-500 mb-3 pr-16 lg:pr-0">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
+    <div className="mb-3 space-y-2" id="haz-tu-pedido">
+      <p className="text-sm text-slate-500 pr-9 lg:pr-0">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
+      <HowToBook dailyCapacity={dailyCapacity} onStart={() => openBlock(1)} />
+    </div>
   );
   const blocksTop = (
     <>
-        <HowToBook dailyCapacity={dailyCapacity} onStart={() => openBlock(1)} />
         <Block id={1} title="Zapatillas y Precios" icon={ShoppingBag} summary={s1} done={pairsOk} open={open.has(1)} onToggle={() => toggle(1)} innerRef={reg(1)}>
           <CartStep redeemLoyalty={redeem} cart={cart} setCart={setCart} maxPairs={maxPairs} dailyCapacity={dailyCapacity} date={date} onOpenDate={() => openBlock(2)} />
         </Block>
@@ -305,14 +307,14 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   return (
     <>
-    {/* Escritorio (lg): vitrina a la izquierda y reserva fija a la derecha (sin cambios).
-        Móvil: la reserva va primero (Bloques 1 y 2), luego la confianza y al final Bloques 3 y 4. */}
+    {/* Escritorio (lg): vitrina a la izquierda (servicios → resultados → reseñas) y reserva fija a la derecha.
+        Móvil: servicios → resultados → bloques 1 a 4 → reseñas. */}
     {desktop ? (
     <div className="grid grid-cols-12 gap-8 items-start">
       <div className="flex flex-col col-span-7 min-w-0">
-        <Reviews />
         <Services />
         <Results onPick={pickResult} />
+        <Reviews />
       </div>
 
       <aside className="col-span-5 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pr-1 -mr-1 scroll-smooth" aria-label="Reserva">
@@ -331,16 +333,17 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
     </div>
     ) : (
     <>
-      <div aria-label="Reserva">
+      {/* móvil: 1º Lo que ofrecemos · 2º Últimos resultados · 3º–6º Bloques de reserva · 7º Clientes felices */}
+      <Services />
+      <Results onPick={pickResult} />
+      <div aria-label="Reserva" className="mt-2">
         {intro}
-        <div className="space-y-3 pb-2">{blocksTop}</div>
+        <div className="space-y-3 pb-2">
+          {blocksTop}
+          {blocksBottom}
+        </div>
       </div>
-      <div className="mt-6">
-        <Results onPick={pickResult} />
-        <Reviews />
-        <Services />
-      </div>
-      <div className="space-y-3 pb-2">{blocksBottom}</div>
+      <div className="mt-6"><Reviews /></div>
     </>
     )}
 
