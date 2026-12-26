@@ -1,0 +1,33 @@
+// Pruebas del Chat Zapatín (motor local por reglas, sin IA)
+import { build } from 'esbuild';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const dir = mkdtempSync(join(tmpdir(), 'vc-zap-'));
+await build({ entryPoints: [new URL('../src/lib/zapatin.ts', import.meta.url).pathname], bundle: true, format: 'esm', platform: 'node', outfile: join(dir, 'z.mjs'), logLevel: 'silent' });
+const Z = await import(join(dir, 'z.mjs'));
+let fail = 0;
+const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
+const r = (q, cap = 5) => Z.reply(q, { dailyCapacity: cap });
+
+ok(r('¿Cuánto CUESTA limpiar?').intent === 'precios' && /\$10\.000/.test(r('precio').text) && /\$11\.000/.test(r('precio').text) && /\$12\.000/.test(r('precio').text), 'precios con tildes/mayúsculas: $10.000 / $11.000 / $12.000');
+ok(/plantillas/.test(r('valores').text) && /15% de descuento/.test(r('valores').text) && /5° pedido/.test(r('valores').text), 'precios mencionan plantillas, pack 15% y 5° pedido');
+ok(r('precios y extras').intent === 'precios+extras' && /Blanqueamiento de Suela: \+\$2\.500/.test(r('precios y extras').text), 'chip "Precios y extras" responde ambos');
+ok(r('tengo unas de GAMUZA').intent === 'materiales' && /Especializada \(\$12\.000\)/.test(r('tengo unas de GAMUZA').text), 'gamuza → Especializada $12.000');
+ok(/Malla \/ Tela \(\$11\.000\)/.test(r('zapatillas de running de malla').text), 'malla → $11.000');
+ok(r('materiales').intent === 'materiales' && /Cuero, sintético o lona/.test(r('materiales').text), 'chip materiales: guía completa');
+ok(/5 pares por día/.test(r('¿quedan cupos?').text) && /1 par por día/.test(r('cupos', 1).text) && /8 pares por día/.test(r('capacidad', 8).text), 'cupos dinámicos con singular/plural (5, 1, 8)');
+ok(r('¿Cuántos cupos hay al día?').intent === 'cupos' && r('cuanto vale la gamuza').intent !== 'cupos', '"¿Cuántos cupos…?" → cupos (no precios)');
+ok(r('¿dónde los dejo?').intent === 'puntos' && /Plaza de la República/.test(r('direccion').text) && /Raúl Sáez Sáez 1994/.test(r('direccion').text), 'puntos en Valdivia');
+const c = r('hola, mi orden es vc-2026-54');
+ok(c.intent === 'codigo' && c.actions[0].kind === 'track' && c.actions[0].value === 'VC-2026-0054' && !/agendado|listo|saldo \$/i.test(c.text.replace('(estado, fechas y saldo)', '')), 'código VC → botón a Sigue tu pedido, sin inventar estado ni saldo');
+ok(r('¿Dónde está mi pedido?').intent === 'seguimiento', '"dónde está mi pedido" → seguimiento (no puntos)');
+ok(r('como agendar y seguimiento').intent === 'agendar+seguimiento' && r('como agendar y seguimiento').actions.some((a) => a.kind === 'track'), 'chip "Cómo agendar / Seguimiento"');
+ok(r('cuanto demora el secado de la gamuza si llueve').intent === 'cuidado' && /24 y 48 horas/.test(r('secado').text), 'secado/lluvia: tiempos estimados de gamuza');
+ok(r('se paga con transferencia?').intent === 'pago', 'pago al retirar');
+const f = r('¿venden cordones de colores fosforescentes para patines?');
+ok(f.intent === 'fallback' && f.actions.some((a) => a.kind === 'whatsapp') && f.actions.some((a) => a.kind === 'instagram') && f.actions.filter((a) => a.kind === 'ask').length === 4, 'fallback: chips + WhatsApp + Instagram');
+ok(r('Hola!').intent === 'saludo' && r('muchas gracias').intent === 'gracias', 'saludo y agradecimiento');
+ok(Z.ZAPATIN_WHATSAPP_DEFAULT === '56957316139', 'WhatsApp por defecto +56 9 5731 6139');
+console.log(fail ? `\n${fail} prueba(s) fallaron` : '\nTodas las pruebas del Chat Zapatín OK');
+process.exit(fail ? 1 : 0);
