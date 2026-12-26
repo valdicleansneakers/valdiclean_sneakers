@@ -6,8 +6,7 @@ import { EXTRAS, SERVICES, shortPoint } from '../lib/catalog';
 import { formatCLP, formatLong, formatShort, isValidInstagram, isValidPhone, normalizeInstagram, normalizePhone, uid } from '../lib/format';
 import { calculateOrderPricing } from '../lib/pricing';
 import { dayAvailability, freeOn } from '../lib/schedule';
-import { createOrder, getState, previewCustomer, previewOrder, useAppState, type NewOrderInput } from '../lib/store';
-import { whatsappLink, whatsappSummary } from '../lib/whatsapp';
+import { createOrder, useAppState, type NewOrderInput } from '../lib/store';
 import CalendarStep from './CalendarStep';
 import CartStep from './CartStep';
 import Confirmation from './Confirmation';
@@ -17,8 +16,6 @@ import Services from './Services';
 import Reviews from './Reviews';
 import HowToBook from './HowToBook';
 import Results from './Results';
-import WhatsAppShare from './WhatsAppShare';
-import ShareActions from './ShareActions';
 import { createOrderRemote, lookupCard, useRemoteStatus } from '../lib/remote';
 import { PackBadge, Toast } from './ui';
 
@@ -152,11 +149,6 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const input: NewOrderInput | null = date
     ? { name, phone: phoneOk ? phone : '', instagram: igOk ? instagram : '', cart, cleaningDate: date, receptionSlot, deliverySlot, receptionPoint, deliveryPoint, redeemLoyalty: redeem, notes: notes.trim() || undefined }
     : null;
-  // Orden "borrador" (sin guardar): da el mismo N° y mensaje que tendrá al confirmar
-  const draft = allOk && input ? previewOrder(input) : null;
-  const draftMessage = draft ? whatsappSummary(draft) : '';
-  const draftUrl = draft ? whatsappLink(draftMessage, state.settings.businessWhatsapp) : '';
-  const draftCustomer = draft && input ? previewCustomer(input, draft) : undefined;
 
   const confirm = (): Order | null => {
     if (!allOk || !input) return null;
@@ -183,20 +175,6 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
     } finally {
       setSaving(false);
     }
-  };
-  /**
-   * Para acciones que deben ocurrir en el mismo toque (abrir WhatsApp/Instagram, compartir o descargar el PDF):
-   * se valida al tiro (cupos) y la reserva se guarda justo después, para que el cambio de pantalla
-   * no anule la acción del navegador.
-   */
-  const scheduleConfirm = () => {
-    if (!allOk || !date || freeOn(getState(), date) < cart.length) {
-      setToast({ msg: 'Ese día ya no tiene cupos suficientes. Elige otra fecha.', kind: 'error' });
-      openBlock(2);
-      return false;
-    }
-    setTimeout(() => confirm(), 0);
-    return true;
   };
   const reset = () => {
     setOpen(new Set<BlockId>([1])); setCart([]); setDate(null); setReceptionSlot(''); setDeliverySlot('');
@@ -289,16 +267,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
               </button>
               <p className="text-[11px] text-center text-slate-400 -mt-1">
                 {!allOk ? 'Se habilita cuando completes los datos de arriba.'
-                  : online ? 'Guarda tu hora en línea, descuenta tus cupos y te da tu N° de orden. Luego podrás descargar, compartir y enviar el comprobante.'
-                  : `Se guarda como ${draft?.id}, descuenta tus cupos del día y genera tu comprobante.`}
+                  : 'Guarda tu hora, descuenta tus cupos y te da tu N° de orden. Después podrás descargar tu comprobante PDF y seguir tu pedido.'}
               </p>
-              {!online && (
-                <>
-                  <ShareActions draft order={draft} customer={draftCustomer} businessInstagram={state.settings.businessInstagram}
-                    disabled={!allOk} onBeforeAction={scheduleConfirm} />
-                  <WhatsAppShare label="Agendar y enviar por WhatsApp" disabled={!allOk} whatsappUrl={draftUrl} message={draftMessage} onBeforeOpen={scheduleConfirm} />
-                </>
-              )}
             </div>
           </div>
         </Block>
