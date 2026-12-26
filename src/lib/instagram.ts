@@ -23,10 +23,10 @@ export function instagramSummary(o: Order, c?: Customer): string {
   L.push(`🧾 Orden ${o.id}`);
   L.push(`👤 ${o.customerName}${o.instagram ? ` (${o.instagram})` : ''}`);
   L.push('');
-  L.push(`📥 Recepción (T-1): ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
+  L.push(`📥 Recepción: ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
   L.push(`   📍 ${pointLabel(o.receptionPoint)}`);
-  L.push(`🧼 Limpieza (T): ${formatLong(o.cleaningDate)}`);
-  L.push(`📦 Entrega (T+1): ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
+  L.push(`🧼 Limpieza en taller: ${formatLong(o.cleaningDate)}`);
+  L.push(`📦 Entrega: ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
   L.push(`   📍 ${pointLabel(o.deliveryPoint)}`);
   L.push('');
   o.pairs.forEach((p, i) => {

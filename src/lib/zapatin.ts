@@ -123,7 +123,7 @@ const RULES: Rule[] = [
     words: ['demora', 'demoran', 'tarda', 'tardan', 'plazo', 'cuando esta', 'cuantos dias', 'dias', 'rapido', 'listas', 'listo'],
     answer: () => ({
       intent: 'plazos',
-      text: 'El proceso es de 3 días: recibimos tus zapatillas el día anterior (T-1), las limpiamos el día T y te las entregamos al día siguiente (T+1). Si el secado se alarga (por ejemplo con gamuza y mucha humedad), te avisamos por WhatsApp.',
+      text: 'El proceso es de 3 días: recibimos tus zapatillas el día anterior, las limpiamos en el taller y te las entregamos al día siguiente. Si el secado se alarga (por ejemplo con gamuza y mucha humedad), te avisamos por WhatsApp.',
     }),
   },
   {

@@ -11,10 +11,10 @@ export function whatsappSummary(o: Order): string {
   lines.push(`Orden *${o.id}*`);
   lines.push(`Cliente: ${o.customerName}${o.instagram ? ` (${o.instagram})` : ''}`);
   lines.push('');
-  lines.push(`📥 Recepción (T-1): ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
+  lines.push(`📥 Recepción: ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
   lines.push(`   📍 ${pointLabel(o.receptionPoint)}`);
-  lines.push(`🧼 Limpieza (T): ${formatLong(o.cleaningDate)}`);
-  lines.push(`📦 Entrega (T+1): ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
+  lines.push(`🧼 Limpieza en taller: ${formatLong(o.cleaningDate)}`);
+  lines.push(`📦 Entrega: ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
   lines.push(`   📍 ${pointLabel(o.deliveryPoint)}`);
   lines.push('');
   o.pairs.forEach((p, i) => {

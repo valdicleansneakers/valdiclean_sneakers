@@ -1,3 +1,4 @@
+import { balanceOf, paidOf } from './payment';
 import { jsPDF } from 'jspdf';
 import { receiptFileName } from './receipt';
 import { STATUS_LABEL, trackingUrl } from './status';
@@ -89,9 +90,9 @@ export async function buildReceiptPDF(order: Order, customer?: Customer): Promis
   // Fechas
   y = 78;
   const boxes = [
-    { t: 'RECEPCIÓN · T-1', d: formatLong(order.receptionDate), s: order.receptionSlot, p: pointLabel(order.receptionPoint), c: BLUE },
-    { t: 'LIMPIEZA · T', d: formatLong(order.cleaningDate), s: 'En taller', p: '', c: CYAN },
-    { t: 'ENTREGA · T+1', d: formatLong(order.deliveryDate), s: order.deliverySlot, p: pointLabel(order.deliveryPoint), c: NAVY },
+    { t: 'RECEPCIÓN', d: formatLong(order.receptionDate), s: order.receptionSlot, p: pointLabel(order.receptionPoint), c: BLUE },
+    { t: 'LIMPIEZA', d: formatLong(order.cleaningDate), s: 'En taller', p: '', c: CYAN },
+    { t: 'ENTREGA', d: formatLong(order.deliveryDate), s: order.deliverySlot, p: pointLabel(order.deliveryPoint), c: NAVY },
   ];
   const bw = (W - 2 * M - 8) / 3;
   boxes.forEach((b, i) => {
@@ -160,6 +161,12 @@ export async function buildReceiptPDF(order: Order, customer?: Customer): Promis
   if (order.packDiscount > 0) row(PACK_LABEL, `-${formatCLP(order.packDiscount)}`, false, BLUE);
   doc.setDrawColor(...NAVY); doc.line(tx, y - 3, W - M, y - 3); y += 3;
   row('TOTAL A PAGAR', formatCLP(order.total), true, NAVY);
+  const abonado = paidOf(order), saldo = balanceOf(order);
+  if (order.paid) row('Pago', 'Pagado completo', true, [5, 150, 105]);
+  else if (abonado > 0) {
+    row('Abonado', `-${formatCLP(abonado)}`, false, [5, 150, 105]);
+    row('SALDO POR COBRAR', formatCLP(saldo), true, [180, 100, 0]);
+  }
 
   // Tarjeta de fidelidad
   y += 6;
@@ -168,7 +175,7 @@ export async function buildReceiptPDF(order: Order, customer?: Customer): Promis
   doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
   doc.text('Club Valdiclean · Tarjeta de fidelidad', M + 5, y + 7);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRAY);
-  doc.text(`${LOYALTY_RULE} Los pedidos se suman al entregar.`, M + 5, y + 12, { maxWidth: W - 2 * M - 10 });
+  doc.text(LOYALTY_RULE, M + 5, y + 12, { maxWidth: W - 2 * M - 10 });
   const filled = customer ? (customer.freeCredits > 0 ? STAMPS_FOR_FREE : customer.stamps) : 0;
   for (let i = 0; i <= STAMPS_FOR_FREE; i++) {
     const cx = M + 12 + i * 17, cy = y + 22;
