@@ -5,6 +5,7 @@ import BookingFlow from './components/BookingFlow';
 import InstallPrompt from './components/InstallPrompt';
 import { BrandLockup } from './components/Brand';
 import Tracking from './components/Tracking';
+import ChatZapatin from './components/ChatZapatin';
 import { useAppState } from './lib/store';
 
 /** Prueba social de la cabecera (edítala aquí si cambia la cifra) */
@@ -20,6 +21,7 @@ const viewFromUrl = (): View =>
 export default function App() {
   const [view, setView] = useState<View>(viewFromUrl);
   const [installOpen, setInstallOpen] = useState(false);
+  const [trackQ, setTrackQ] = useState(orderParam);
   const admin = view === 'admin';
   const { settings } = useAppState();
   const cap = Math.max(1, settings.dailyCapacity || 1);
@@ -85,7 +87,7 @@ export default function App() {
 
       <main className={`${box} py-5 lg:py-8`}>
         {view === 'admin' && <Admin onExit={() => go(false)} />}
-        {view === 'seguimiento' && <Tracking initialQuery={orderParam()} onBack={() => go('reservas')} />}
+        {view === 'seguimiento' && <Tracking key={trackQ} initialQuery={trackQ || orderParam()} onBack={() => go('reservas')} />}
         {view === 'reservas' && <BookingFlow onTrack={() => go('seguimiento')} />}
         {view === 'reservas' && (
           <footer className="text-center text-xs text-slate-400 pt-8 pb-32 lg:pb-10 space-y-1">
@@ -95,6 +97,22 @@ export default function App() {
         )}
       </main>
       <InstallPrompt forceOpen={installOpen} onClose={() => setInstallOpen(false)} />
+      {!admin && (
+        <ChatZapatin
+          onTrack={(code) => {
+            if (code) { try { const u = new URL(location.href); u.searchParams.set('orden', code); history.replaceState(null, '', u); } catch { /* */ } }
+            setTrackQ(code ?? ''); go('seguimiento');
+          }}
+          onBook={() => {
+            if (view !== 'reservas') go('reservas');
+            setTimeout(() => {
+              const b = document.querySelector<HTMLButtonElement>('button[aria-controls="bloque-1"]');
+              if (b?.getAttribute('aria-expanded') === 'false') b.click();
+              b?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 150);
+          }}
+        />
+      )}
     </div>
   );
 }
