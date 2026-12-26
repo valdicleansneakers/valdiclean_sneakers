@@ -9,7 +9,7 @@ App web mobile-first (PWA) + lista para APK con Capacitor, para agendar la limpi
 - **Carrito por par:** servicio base + extras múltiples + nota (ej. "Air Force 1 blancas"). Editar, duplicar y quitar.
 - **Calendario con cupos en tiempo real:** 5 pares por día de trabajo. Muestra `3/5`, "Lleno" en rojo, y bloquea días sin cupos suficientes para N pares.
 - **Ciclo de 3 días:** T-1 Recepción → T Limpieza → T+1 Entrega, con bloque horario para recepción y entrega. Los días cerrados (domingo por defecto) se saltan: si T es lunes, la recepción es el sábado.
-- **Club Valdiclean (5º pedido gratis):** cada pedido entregado suma 1 sello; con 4 pedidos completados, el **5º pedido trae 1 limpieza gratis** (la limpieza de 1 par en cualquier tipo de zapatilla; el dueño puede incluir los extras de ese par en Ajustes). El pedido que canjea no suma sello. Si se cancela, el canje se devuelve. En el panel → Clientes: validar/quitar pedidos completados, marcar canje (queda en el historial con fecha) u otorgar uno de cortesía.
+- **Club Valdiclean (5º pedido gratis):** cada pedido entregado suma 1 sello; con 4 pedidos completados, el **5º pedido trae 1 limpieza gratis** (el servicio base de menor valor; el dueño puede incluir los extras de ese par en Ajustes). El pedido que canjea no suma sello. Si se cancela, el canje se devuelve. En el panel → Clientes: validar/quitar pedidos completados, marcar canje (queda en el historial con fecha) u otorgar uno de cortesía.
 - **Comprobante PDF** con logo, fechas, tabla por par, totales, sellos y QR del ID (`VC-2026-0042`).
 - **Resumen por WhatsApp** pre-armado al número del negocio.
 - **Panel del dueño** (`#admin`, PIN demo `1234`): agenda diaria agrupada en Recepción / Limpieza (x/5) / Entrega, cambio de estados, pagado/por cobrar, ingresos del día, búsqueda de pedidos y clientes, sumar o quitar sellos, ajustes (capacidad, días cerrados, PIN, WhatsApp) y exportar/importar JSON.
@@ -166,39 +166,3 @@ Ejecuta **una vez** `supabase/002_gastos_y_motivacion.sql` en Supabase → SQL E
 Crea `vc_expenses` (gastos del mes), `vc_owner_motivation` y el bucket **privado** `owner-motivation`,
 todo con RLS sólo para el dueño (`vc_is_owner()`), sin tocar `vc_owners`, `vc_orders` ni `vc_customers`.
 Mientras no la ejecutes, la app sigue funcionando: los gastos quedan guardados sólo en ese dispositivo y la foto de motivación no aparece.
-
-## Migración 003: encuesta de satisfacción
-
-Ejecuta **una vez** `supabase/003_calificaciones.sql` en Supabase → SQL Editor (se puede repetir sin daño).
-Crea `vc_order_ratings` (1 calificación por orden, 1–5 estrellas + comentario de hasta 400 caracteres) y las funciones
-`vc_submit_order_rating` / `vc_get_order_rating`. El cliente califica desde "Sigue tu pedido" cuando su orden está
-**Entregada**, confirmando con los últimos 4 dígitos de su WhatsApp o su @instagram; sólo el dueño puede leer las calificaciones.
-
-## Migración 004: reseñas públicas
-
-Ejecuta **una vez** `supabase/004_resenas_publicas.sql` en Supabase → SQL Editor, **después de la 003**.
-Agrega `is_public` a `vc_order_ratings` (el dueño puede ocultar reseñas desde el panel) y la función pública
-`vc_public_ratings(n)`, que entrega sólo estrellas, comentario, fecha y nombre abreviado ("Nicole G."):
-nunca teléfono, Instagram ni N° de orden. Los cambios se avisan en tiempo real por Broadcast (`vc-ratings`).
-Mientras no la ejecutes, el bloque "Clientes felices" simplemente no aparece.
-
-## Notificaciones push de reservas nuevas (migración 005 + Edge Function)
-
-Al entrar una reserva en `vc_orders`, la base llama a la Edge Function `notify-new-order`, que envía
-una notificación Web Push a los teléfonos del dueño ("🧼 Nueva reserva VC-…", pares y punto/horario de recepción).
-Al tocarla se abre el panel. Sin WhatsApp automático. La vista pública nunca pide permiso de notificaciones.
-
-1. **Edge Function** — Supabase → Edge Functions → *Deploy a new function* → *Via Editor*, nombre
-   `notify-new-order`, pega `supabase/functions/notify-new-order/index.ts` y despliega.
-   En los detalles de la función **desactiva "Verify JWT"** (el trigger de la base no envía JWT; la función
-   sólo avisa por órdenes reales creadas hace < 15 min, una vez por orden).
-2. **Secretos** — Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`
-   (`https://valdiclean-sneakers.vercel.app`). Claves nuevas: `npx web-push generate-vapid-keys`.
-   La clave privada no se sube a GitHub.
-3. **SQL** — ejecuta `supabase/005_notificaciones_push.sql` en el SQL Editor (si usas otro proyecto,
-   cambia la URL de la función dentro del archivo).
-4. **Teléfono del dueño** — Panel del dueño → "Activar notificaciones en este teléfono" → *Probar*.
-   En iPhone primero hay que agregar la app a la pantalla de inicio (iOS 16.4 o superior).
-
-Sin permiso o sin soporte, el panel igual avisa en tiempo real: bandeja "Reservas nuevas", sonido,
-vibración y contador en el título / ícono de la app.
