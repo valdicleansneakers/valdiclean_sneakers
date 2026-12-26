@@ -15,7 +15,8 @@
     "icons:brand": "node scripts/generate-icons.mjs",
     "test:sql": "node scripts/test-sql.mjs",
     "test:schedule": "node scripts/test-schedule.mjs",
-    "test": "npm run test:pricing && npm run test:schedule && npm run test:sql"
+    "test": "npm run test:pricing && npm run test:schedule && npm run test:zapatin && npm run test:sql",
+    "test:zapatin": "node scripts/test-zapatin.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
