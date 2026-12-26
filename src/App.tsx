@@ -29,13 +29,14 @@ export default function App() {
   // reservas y panel usan todo el ancho en escritorio; el seguimiento sigue angosto y centrado
   const wide = view !== 'seguimiento';
   const box = `max-w-xl mx-auto px-4 ${wide ? 'lg:max-w-6xl lg:px-6' : ''}`;
-  /** "Agendar ahora": abre "Zapatillas y Precios" (Bloque 1) y baja hasta él */
+  /** "Haz tu pedido": abre "Zapatillas y Precios" (Bloque 1), baja suave hasta él y le da el foco */
   const bookNow = () => {
     if (view !== 'reservas') go('reservas');
     setTimeout(() => {
       const b = document.querySelector<HTMLButtonElement>('button[aria-controls="bloque-1"]');
       if (b?.getAttribute('aria-expanded') === 'false') b.click();
       b?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      b?.focus({ preventScroll: true });
     }, 150);
   };
   useEffect(() => {
@@ -65,9 +66,14 @@ export default function App() {
             {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent('Hola Valdiclean Sneakers 👋')}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-white/10"><MessageCircle size={17} /> WhatsApp</a>}
             <button onClick={() => setInstallOpen(true)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold hover:bg-white/10"><Smartphone size={17} /> Instalar</button>
             {!admin && (
-              <button onClick={() => go('seguimiento')} className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-brand-amber text-brand-navy px-4 py-2 text-sm font-extrabold hover:brightness-105">
-                <Search size={16} /> Sigue tu pedido
-              </button>
+              <>
+                <button onClick={() => go('seguimiento')} className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-sm font-bold hover:bg-white/20">
+                  <Search size={16} /> Sigue tu pedido
+                </button>
+                <button onClick={bookNow} className="inline-flex items-center gap-1.5 rounded-full bg-brand-amber text-brand-navy px-4 py-2 text-sm font-extrabold hover:brightness-105">
+                  <CalendarPlus size={16} /> Haz tu pedido
+                </button>
+              </>
             )}
           </nav>
           <div className="flex lg:hidden items-center shrink-0 -mr-1.5">
@@ -81,7 +87,7 @@ export default function App() {
             <p className="text-sm text-white/75">Agenda en minutos · {cupos(cap)}.</p>
             <div className="mt-3 flex gap-2">
               <button onClick={bookNow} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-brand-amber text-brand-navy px-3 py-2.5 text-sm font-extrabold shadow-md active:scale-95">
-                <CalendarPlus size={16} /> Agendar ahora
+                <CalendarPlus size={16} /> Haz tu pedido
               </button>
               {view !== 'seguimiento' && (
                 <button onClick={() => go('seguimiento')} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 px-3 py-2.5 text-sm font-bold active:scale-95">
