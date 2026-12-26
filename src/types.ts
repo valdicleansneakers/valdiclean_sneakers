@@ -85,6 +85,12 @@ export interface Order {
   /** aviso para el dueño cuando cambió un horario después de reservar */
   scheduleReview?: string;
   paid: boolean;
+  /** abono en CLP (pago parcial). Si paid=true se considera pagado el total */
+  paidAmount?: number;
+  /** hora exacta acordada con el cliente (HH:MM) para su próxima cita */
+  agreedTime?: string;
+  /** cita a la que corresponde la hora acordada */
+  agreedFor?: 'recepcion' | 'entrega';
   notes?: string;
   /** sellos ya acreditados al marcar "Entregado" (evita duplicar) */
   stampsCredited: boolean;
