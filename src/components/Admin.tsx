@@ -11,7 +11,12 @@ import LoyaltyCard from './LoyaltyCard';
 import AdminOrderCard from './AdminOrderCard';
 import AdminSchedule from './AdminSchedule';
 import AdminSummary from './AdminSummary';
+import { RatingsContext, useOwnerRatings } from '../lib/ratings';
 import OwnerMotivation from './OwnerMotivation';
+import OwnerInbox from './OwnerInbox';
+import AdminCalendar, { useCalView } from './AdminCalendar';
+import { useIsDesktop } from '../lib/useIsDesktop';
+import { balanceOf, paidOf } from '../lib/payment';
 import { CloudSettings, OwnerLogin, SyncChip } from './AdminCloud';
 import { remoteEnabled, useRemoteStatus } from '../lib/remote';
 import { BrandIcon } from './Brand';
@@ -71,6 +76,21 @@ function PointCounts({ list, field }: { list: Order[]; field: 'receptionPoint' |
 
 /* ---------------- Agenda del día ---------------- */
 function DayView() {
+  const desktop = useIsDesktop();
+  const cal = useCalView('agenda', 'Día');
+  const state = useAppState();
+  if (desktop && cal.view !== 'lista') {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><p className="font-extrabold text-brand-navy">Agenda panorámica</p><cal.Switch /></div>
+        <AdminCalendar orders={state.orders} mode={cal.view} setMode={cal.setView} />
+      </div>
+    );
+  }
+  return <DayList calSwitch={desktop ? <cal.Switch /> : null} />;
+}
+
+function DayList({ calSwitch }: { calSwitch: ReactNode }) {
   const state = useAppState();
   const [day, setDay] = useState(todayKey());
   const days = useMemo(() => Array.from({ length: 15 }, (_, i) => toKey(addDays(fromKey(day), i - 7))), [day]);
@@ -80,8 +100,8 @@ function DayView() {
   const delivery = active.filter((o) => o.deliveryDate === day);
   const used = usedOn(state, day);
   const cap = state.settings.dailyCapacity;
-  const toCollect = [...new Map([...reception, ...delivery].map((o) => [o.id, o])).values()].filter((o) => !o.paid).reduce((s, o) => s + o.total, 0);
-  const income = delivery.filter((o) => o.paid).reduce((s, o) => s + o.total, 0);
+  const toCollect = [...new Map([...reception, ...delivery].map((o) => [o.id, o])).values()].reduce((s, o) => s + balanceOf(o), 0);
+  const income = delivery.reduce((s, o) => s + paidOf(o), 0);
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => { stripRef.current?.querySelector('[data-sel="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [day]);
 
@@ -96,7 +116,8 @@ function DayView() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:max-w-3xl">
+      {calSwitch && <div className="flex justify-end">{calSwitch}</div>}
       <div className="flex items-center gap-1">
         <button className="p-2" onClick={() => setDay(toKey(addDays(fromKey(day), -1)))} aria-label="Día anterior"><ChevronLeft /></button>
         <div ref={stripRef} className="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar snap-x">
@@ -137,6 +158,8 @@ function DayView() {
 /* ---------------- Pedidos ---------------- */
 function OrdersView() {
   const state = useAppState();
+  const desktop = useIsDesktop();
+  const cal = useCalView('pedidos', 'Lista');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<OrderStatus | 'todos' | 'activos' | 'revisar'>('activos');
   const toReview = reviewCount(state);
@@ -145,10 +168,11 @@ function OrdersView() {
     .filter((o) => { const t = q.toLowerCase(); return !t || o.id.toLowerCase().includes(t) || o.customerName.toLowerCase().includes(t) || o.phone.includes(t.replace(/\D/g, '') || '§') || (!!o.instagram && o.instagram.includes(normalizeInstagram(t).slice(1) || '§')); })
     .sort((a, b) => a.cleaningDate.localeCompare(b.cleaningDate));
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-5 lg:items-start">
+      <div className="space-y-3 lg:sticky lg:top-4 lg:card lg:p-3">
       <div className="relative"><Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input className="input pl-10" placeholder="Buscar por orden, nombre, teléfono o @instagram" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+        <input className="input pl-10 lg:text-sm" title="Buscar por orden, nombre, teléfono o @instagram" placeholder="Buscar por orden, nombre, teléfono o @instagram" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar lg:flex-col lg:overflow-visible lg:items-stretch">
         {(['activos', ...(toReview ? ['revisar' as const] : []), 'todos', ...STATUS_CHOICES, 'cancelado'] as const).map((s) => (
           <button key={s} onClick={() => setStatus(s)} title={s in STATUS_LABEL ? STATUS_LABEL[s as OrderStatus] : undefined}
             className={`chip whitespace-nowrap py-1.5 ${status === s ? 'bg-brand-navy text-white' : s === 'revisar' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-white text-slate-600 border border-slate-200'}`}>
@@ -156,8 +180,20 @@ function OrdersView() {
           </button>
         ))}
       </div>
-      <p className="text-xs text-slate-500">{list.length} pedido(s) · Total {formatCLP(list.reduce((s, o) => s + o.total, 0))}</p>
-      {list.map((o) => <AdminOrderCard key={o.id} o={o} />)}
+      </div>
+      <div className="space-y-3 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">{list.length} pedido(s) · Total {formatCLP(list.reduce((s, o) => s + o.total, 0))}</p>
+          {desktop && <cal.Switch />}
+        </div>
+        {desktop && cal.view !== 'lista'
+          ? <AdminCalendar orders={list} mode={cal.view} setMode={cal.setView} />
+          : (
+            <div className="grid gap-3 xl:grid-cols-2 xl:items-start">
+              {list.map((o) => <AdminOrderCard key={o.id} o={o} />)}
+            </div>
+          )}
+      </div>
     </div>
   );
 }
@@ -373,6 +409,7 @@ const TABS = [
 ] as const;
 
 export default function Admin({ onExit }: { onExit: () => void }) {
+  const ratings = useOwnerRatings();
   const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; } });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('agenda');
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'error' } | null>(null);
@@ -396,8 +433,9 @@ export default function Admin({ onExit }: { onExit: () => void }) {
   );
 
   return (
-    <div className="pb-24">
-      <div className="flex items-center justify-between mb-4">
+    <RatingsContext.Provider value={ratings}>
+    <div className="pb-24 lg:pb-8">
+      <div className="flex items-center justify-between mb-4 lg:mb-6">
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandIcon size="sm" />
           <div className="min-w-0">
@@ -407,7 +445,20 @@ export default function Admin({ onExit }: { onExit: () => void }) {
         </div>
         <button className="text-sm font-semibold text-slate-500 shrink-0 inline-flex items-center gap-1" onClick={() => { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* */ } setAuthed(false); onExit(); }}><LogOut size={15} /> Salir</button>
       </div>
-      <div className="animate-fade-up" key={tab}>
+      <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-6 lg:items-start">
+      {/* escritorio: menú lateral en vez de la franja de íconos inferior */}
+      <aside className="hidden lg:block sticky top-4" aria-label="Secciones del panel">
+        <nav className="card p-2 space-y-0.5">
+          {TABS.map(({ id, label, icon: I }) => (
+            <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
+              className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${tab === id ? 'bg-brand-blue text-white shadow-sm' : 'text-slate-600 hover:bg-brand-bg'}`}>
+              <I size={18} /> {id === 'resultados' ? 'Fotos de resultados' : label}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div className={`animate-fade-up min-w-0 ${['pedidos', 'resumen', 'agenda'].includes(tab) ? '' : 'lg:max-w-3xl'}`} key={tab}>
+        <OwnerInbox notify={(msg, kind = 'ok') => setToast({ msg, kind })} />
         {tab === 'agenda' && <><OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} /><DayView /></>}
         {tab === 'resumen' && <AdminSummary notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'pedidos' && <OrdersView />}
@@ -416,7 +467,8 @@ export default function Admin({ onExit }: { onExit: () => void }) {
         {tab === 'horarios' && <AdminSchedule notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'ajustes' && <SettingsView notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
       </div>
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
+      </div>
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
         <div className="max-w-xl mx-auto grid grid-cols-7 pt-2">
           {TABS.map(({ id, label, icon: I }) => (
             <button key={id} onClick={() => setTab(id)} className={`min-w-0 flex flex-col items-center gap-0.5 py-1 text-[10px] min-[380px]:text-[11px] font-semibold ${tab === id ? 'text-brand-blue' : 'text-slate-400'}`}>
@@ -427,5 +479,6 @@ export default function Admin({ onExit }: { onExit: () => void }) {
       </nav>
       <Toast msg={toast?.msg ?? null} kind={toast?.kind} />
     </div>
+    </RatingsContext.Provider>
   );
 }

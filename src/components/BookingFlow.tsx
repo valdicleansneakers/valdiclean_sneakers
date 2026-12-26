@@ -14,6 +14,7 @@ import CustomerStep, { useCustomerLookup } from './CustomerStep';
 import SummaryStep from './SummaryStep';
 import Services from './Services';
 import Reviews from './Reviews';
+import { useIsDesktop } from '../lib/useIsDesktop';
 import HowToBook from './HowToBook';
 import Results from './Results';
 import { createOrderRemote, lookupCard, useRemoteStatus } from '../lib/remote';
@@ -329,15 +330,3 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   );
 }
 
-/** true en pantallas de escritorio (≥ 1024 px, el breakpoint lg de Tailwind); se actualiza al cambiar el ancho */
-function useIsDesktop() {
-  const q = '(min-width: 1024px)';
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const on = () => setM(mq.matches);
-    on(); mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return m;
-}

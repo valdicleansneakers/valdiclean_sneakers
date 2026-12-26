@@ -8,18 +8,26 @@ import { clearScheduleReview, setOrderNote, setOrderStatus, togglePaid, useAppSt
 import { whatsappLink } from '../lib/whatsapp';
 import { StatusBadge } from './ui';
 import { copyText } from './WhatsAppShare';
+import { OrderRatingBadge } from './Rating';
+import { useRatings } from '../lib/ratings';
+import { markSeen, useIsNew } from '../lib/inbox';
+import { agreedTimeOf, balanceOf, nextMeeting, paidOf } from '../lib/payment';
+import OrderCoordination from './OrderCoordination';
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, '');
 
-export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?: 'reception' | 'cleaning' | 'delivery' }) {
+export default function AdminOrderCard({ o, highlight, defaultOpen = false }: { o: Order; highlight?: 'reception' | 'cleaning' | 'delivery'; defaultOpen?: boolean }) {
   const state = useAppState();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [note, setNote] = useState(o.statusNote ?? '');
   const [askDelay, setAskDelay] = useState(false);
   const [copied, setCopied] = useState(false);
   const customer = state.customers.find((c) => c.id === o.customerId);
   const message = statusMessage(o, state.settings, note);
+  const ratings = useRatings();
+  const rating = ratings.byId[o.id];
+  const fresh = useIsNew(o);
   const tUrl = trackingUrl(state.settings, o.id);
   const done = o.status === 'cancelado';
 
@@ -36,7 +44,7 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
 
   return (
     <div className={`card p-3.5 ${done ? 'opacity-50' : ''} ${o.status === 'atrasado' ? 'border-red-200' : ''}`}>
-      <button className="w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button className="w-full text-left" onClick={() => { setOpen(!open); if (fresh) markSeen(o.id); }} aria-expanded={open}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-brand-blue">{o.id}</p>
@@ -53,12 +61,18 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
           </div>
           <div className="text-right flex-shrink-0">
             <p className="font-black text-brand-navy">{formatCLP(o.total)}</p>
-            <span className={`chip ${o.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-amber/20 text-[#8a6200]'}`}>{o.paid ? 'Pagado' : 'Por cobrar'}</span>
+            <span className={`chip ${o.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-amber/20 text-[#8a6200]'}`}>
+              {o.paid ? 'Pagado' : paidOf(o) > 0 ? `Saldo ${formatCLP(balanceOf(o))}` : 'Por cobrar'}
+            </span>
+            {!o.paid && paidOf(o) > 0 && <p className="text-[10px] text-slate-500 mt-0.5">Abonó {formatCLP(paidOf(o))}</p>}
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
           <StatusBadge status={o.status} />
           {o.scheduleReview && <span className="chip bg-red-100 text-red-700"><AlertTriangle size={11} /> Revisar horario</span>}
+          {fresh && <span className="chip bg-brand-amber text-brand-navy">● Nueva</span>}
+          {agreedTimeOf(o) && <span className="chip bg-brand-blue/10 text-brand-blue">🕒 {agreedTimeOf(o)} {nextMeeting(o.status) === 'recepcion' ? 'recepción' : 'entrega'}</span>}
+          {rating && <span className="chip bg-brand-amber/20 text-[#7a5600]" title={rating.comment ?? undefined}>★ {rating.rating}/5{rating.comment ? ' 💬' : ''}</span>}
           <ChevronDown size={16} className={`ml-auto text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
         </div>
         {o.statusNote && <p className="mt-1 text-xs text-slate-600">💬 {o.statusNote}</p>}
@@ -141,6 +155,9 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
             </div>
           )}
 
+          {rating && <OrderRatingBadge r={rating} />}
+          {o.status === 'entregado' && !rating && ratings.online && <p className="text-[11px] text-slate-400">Sin calificación del cliente todavía.</p>}
+
           {/* Historial de estados */}
           <details className="text-xs">
             <summary className="cursor-pointer font-semibold text-brand-blue inline-flex items-center gap-1"><History size={13} /> Historial ({o.statusHistory?.length ?? 0})</summary>
@@ -179,6 +196,8 @@ export default function AdminOrderCard({ o, highlight }: { o: Order; highlight?:
           )}
           {o.notes && <p className="text-xs"><b>Comentario del cliente:</b> {o.notes}</p>}
           <p className="text-xs text-slate-500">{[o.phone ? formatPhone(o.phone) : '', o.instagram].filter(Boolean).join(' · ') || 'Sin contacto'}{customer && ` · Pedidos ${customer.stamps}/${STAMPS_FOR_FREE}${customer.freeCredits ? ` · ${customer.freeCredits} gratis` : ''}`}</p>
+
+          <OrderCoordination o={o} />
 
           <div className="grid grid-cols-2 gap-2">
             <button className={`btn py-2 text-sm ${o.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-amber text-brand-navy'}`} onClick={() => togglePaid(o.id)}>{o.paid ? '✓ Pagado' : 'Marcar pagado'}</button>

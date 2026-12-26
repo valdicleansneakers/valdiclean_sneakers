@@ -7,6 +7,8 @@ import { getRemoteStatus, subscribeTracking, trackRemote, useRemoteStatus } from
 import { STATUS_COLOR, STATUS_FLOW, STATUS_LABEL, STATUS_SHORT, lastUpdate, progressStage, trackingUrl } from '../lib/status';
 import { useAppState } from '../lib/store';
 import { localLookup, parseQuery, sortTrack, type TrackOrder } from '../lib/tracking';
+import { RatingCard } from './Rating';
+import { nextMeeting } from '../lib/payment';
 import { copyText } from './WhatsAppShare';
 
 const STAGE_ICON: Partial<Record<OrderStatus, typeof Check>> = {
@@ -58,7 +60,11 @@ function Progress({ t }: { t: TrackOrder }) {
   );
 }
 
-function Detail({ t, onRefresh, refreshing, live }: { t: TrackOrder; onRefresh: () => void; refreshing: boolean; live: boolean }) {
+function Detail({ t, onRefresh, refreshing, live, token }: { t: TrackOrder; onRefresh: () => void; refreshing: boolean; live: boolean; token?: string }) {
+  const meeting = nextMeeting(t.status);
+  const hora = t.agreedTime && t.agreedFor === meeting ? t.agreedTime : null;
+  const abonado = Math.min(t.total, Math.max(0, t.paidAmount ?? 0));
+  const saldo = t.balance ?? Math.max(0, t.total - abonado);
   const { settings } = useAppState();
   const [copied, setCopied] = useState(false);
   const c = STATUS_COLOR[t.status];
@@ -96,24 +102,28 @@ function Detail({ t, onRefresh, refreshing, live }: { t: TrackOrder; onRefresh: 
         {live && <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1"><Wifi size={12} /> En vivo: se actualiza solo cuando cambia el estado</p>}
       </div>
 
+      {t.status === 'entregado' && <RatingCard orderId={t.id} token={token} />}
+
       <div className="card p-4 grid gap-3">
         <div className="flex gap-3">
           <span className="w-9 h-9 rounded-full bg-brand-navy text-white grid place-items-center shrink-0"><Truck size={17} /></span>
           <div className="text-sm">
-            <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Entrega · T+1</p>
+            <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Entrega</p>
             <p className="font-bold text-brand-navy">{formatLong(t.deliveryDate)} · {t.deliverySlot}</p>
+            {hora && meeting === 'entrega' && <p className="font-bold text-brand-blue">⏰ Hora acordada: {hora}</p>}
             <p className="text-slate-600 flex items-start gap-1"><MapPin size={14} className="mt-0.5 shrink-0" /> {pointLabel(t.deliveryPoint)}</p>
           </div>
         </div>
         <div className="flex gap-3 opacity-80">
           <span className="w-9 h-9 rounded-full bg-brand-blue text-white grid place-items-center shrink-0"><PackageCheck size={17} /></span>
           <div className="text-sm">
-            <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Recepción · T-1</p>
+            <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Recepción</p>
             <p className="font-semibold text-brand-navy">{formatLong(t.receptionDate)} · {t.receptionSlot}</p>
+            {hora && meeting === 'recepcion' && <p className="font-bold text-brand-blue">⏰ Hora acordada: {hora}</p>}
             <p className="text-slate-600 flex items-start gap-1"><MapPin size={14} className="mt-0.5 shrink-0" /> {pointLabel(t.receptionPoint)}</p>
           </div>
         </div>
-        <p className="text-xs text-slate-500">Limpieza (T): {formatLong(t.cleaningDate)}</p>
+        <p className="text-xs text-slate-500">Limpieza en taller: {formatLong(t.cleaningDate)}</p>
       </div>
 
       <div className="card divide-y divide-slate-100">
@@ -129,6 +139,15 @@ function Detail({ t, onRefresh, refreshing, live }: { t: TrackOrder; onRefresh: 
           </div>
         ))}
         <div className="p-3.5 flex justify-between text-sm"><span className="font-bold text-brand-navy">Total</span><span className="font-black text-brand-navy">{formatCLP(t.total)}</span></div>
+        {t.status !== 'cancelado' && (
+          saldo === 0
+            ? <div className="p-3.5 flex justify-between text-sm bg-emerald-50"><span className="font-bold text-emerald-700">Pago</span><span className="font-black text-emerald-700">✓ Pagado</span></div>
+            : <div className="p-3.5 text-sm bg-brand-amber/10 space-y-0.5">
+                {abonado > 0 && <div className="flex justify-between text-slate-600"><span>Abonado</span><span>−{formatCLP(abonado)}</span></div>}
+                <div className="flex justify-between"><span className="font-bold text-[#8a5a00]">Saldo por cobrar</span><span className="font-black text-[#8a5a00]">{formatCLP(saldo)}</span></div>
+                <p className="text-[11px] text-slate-500">Se paga al retirar: transferencia o efectivo.</p>
+              </div>
+        )}
       </div>
 
       <details className="card p-3.5 text-sm">
@@ -196,6 +215,9 @@ export default function Tracking({ initialQuery = '', onBack }: { initialQuery?:
   }, [usesServer, query, remoteResults, fetchRemote]);
 
   const one = results && results.length === 1 ? results[0] : null;
+  // si buscó con su WhatsApp o @instagram, ese dato verifica la calificación sin volver a pedirlo
+  const qk = query ? parseQuery(query).kind : 'invalid';
+  const token = qk === 'phone' || qk === 'instagram' ? query : undefined;
   const shown = selected ? results?.find((r) => r.id === selected) ?? null : one;
 
   return (
@@ -241,7 +263,7 @@ export default function Tracking({ initialQuery = '', onBack }: { initialQuery?:
         <button className="text-sm font-semibold text-brand-blue" onClick={() => setSelected(null)}>← Ver todos mis pedidos ({results.length})</button>
       )}
 
-      {shown && <Detail t={shown} refreshing={busy} live={usesServer} onRefresh={() => (usesServer ? fetchRemote(query) : setQuery(query))} />}
+      {shown && <Detail t={shown} token={token} refreshing={busy} live={usesServer} onRefresh={() => (usesServer ? fetchRemote(query) : setQuery(query))} />}
     </div>
   );
 }

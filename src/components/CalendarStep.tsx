@@ -61,7 +61,7 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
         {pairs > 0
           ? <>Necesitas <b className="text-brand-navy">{pairs} cupo{pairs > 1 ? 's' : ''}</b>. </>
           : <>Revisa libremente los días con cupos (máx. {dailyCapacity} pares por día). </>}
-        Nos entregas tus zapatillas el día anterior (T-1) y las retiras al día siguiente (T+1).
+        Nos entregas tus zapatillas el día anterior a la limpieza y las retiras al día siguiente.
       </p>
 
       <div className="card p-3 sm:p-4">
@@ -119,9 +119,9 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Tu ciclo de 3 días</p>
             <ol className="relative border-l-2 border-dashed border-brand-cyan/50 ml-3 space-y-4">
               {[
-                { icon: PackageCheck, tag: 'Día T-1 · Recepción', d: cycle.reception, txt: 'Nos entregas tus zapatillas', c: 'bg-brand-blue' },
-                { icon: Sparkles, tag: 'Día T · Limpieza', d: cycle.cleaning, txt: `${pairs > 0 ? `Trabajamos tus ${pairs} par${pairs > 1 ? 'es' : ''}` : 'Trabajamos tus zapatillas'} (${freeOn(state, cycle.cleaning)}/${dailyCapacity} cupos libres)`, c: 'bg-brand-cyan' },
-                { icon: Truck, tag: 'Día T+1 · Entrega', d: cycle.delivery, txt: 'Retiras tus zapatillas listas', c: 'bg-brand-navy' },
+                { icon: PackageCheck, tag: 'Día anterior · Recepción', d: cycle.reception, txt: 'Nos entregas tus zapatillas', c: 'bg-brand-blue' },
+                { icon: Sparkles, tag: 'Día de limpieza · En taller', d: cycle.cleaning, txt: `${pairs > 0 ? `Trabajamos tus ${pairs} par${pairs > 1 ? 'es' : ''}` : 'Trabajamos tus zapatillas'} (${freeOn(state, cycle.cleaning)}/${dailyCapacity} cupos libres)`, c: 'bg-brand-cyan' },
+                { icon: Truck, tag: 'Día siguiente · Entrega', d: cycle.delivery, txt: 'Retiras tus zapatillas listas', c: 'bg-brand-navy' },
               ].map(({ icon: I, tag, d, txt, c }) => (
                 <li key={tag} className="ml-5">
                   <span className={`absolute -left-[13px] w-6 h-6 rounded-full ${c} grid place-items-center ring-4 ring-white`}><I size={13} className="text-white" /></span>
@@ -134,9 +134,9 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
             </ol>
           </div>
 
-          <SlotPicker kind="Recepción" tag="T-1" date={formatLong(cycle.reception)} blocks={recBlocks} unit={blockCapacityUnit} value={receptionSlot} onChange={setReceptionSlot}
+          <SlotPicker kind="Recepción" tag="día anterior" date={formatLong(cycle.reception)} blocks={recBlocks} unit={blockCapacityUnit} value={receptionSlot} onChange={setReceptionSlot}
             point={receptionPoint} onPoint={setReceptionPoint} pointQuestion="¿Dónde nos entregas tus zapatillas?" />
-          <SlotPicker kind="Entrega" tag="T+1" date={formatLong(cycle.delivery)} blocks={delBlocks} unit={blockCapacityUnit} value={deliverySlot} onChange={setDeliverySlot}
+          <SlotPicker kind="Entrega" tag="día siguiente" date={formatLong(cycle.delivery)} blocks={delBlocks} unit={blockCapacityUnit} value={deliverySlot} onChange={setDeliverySlot}
             point={deliveryPoint} onPoint={setDeliveryPoint} pointQuestion="¿Dónde retiras tus zapatillas listas?"
             sameAs={receptionPoint && receptionPoint !== deliveryPoint ? receptionPoint : undefined} />
         </div>

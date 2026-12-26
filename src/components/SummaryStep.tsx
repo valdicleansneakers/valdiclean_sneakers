@@ -27,9 +27,9 @@ export default function SummaryStep({ cart, date, receptionSlot, deliverySlot, r
   const cy = date ? cycleFor(settings, date) : null;
 
   const stages = [
-    { t: 'Recepción', s: 'T-1', d: cy?.reception, h: receptionSlot, p: receptionPoint, needsExtra: true },
-    { t: 'Limpieza', s: 'T', d: cy?.cleaning, h: 'En taller', p: '', needsExtra: false },
-    { t: 'Entrega', s: 'T+1', d: cy?.delivery, h: deliverySlot, p: deliveryPoint, needsExtra: true },
+    { t: 'Recepción', s: 'Día anterior', d: cy?.reception, h: receptionSlot, p: receptionPoint, needsExtra: true },
+    { t: 'Limpieza', s: 'En taller', d: cy?.cleaning, h: 'En taller', p: '', needsExtra: false },
+    { t: 'Entrega', s: 'Día siguiente', d: cy?.delivery, h: deliverySlot, p: deliveryPoint, needsExtra: true },
   ];
 
   return (
