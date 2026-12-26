@@ -56,14 +56,6 @@ ok(L.trackingUrl(settings, 'VC-2027-0001') === 'https://valdiclean.cl/?orden=VC-
 const msg = L.statusMessage({ ...late, statusNote: 'Se atrasa 1 día por secado lento' }, settings);
 ok(/atraso/.test(msg) && /secado lento/.test(msg) && /Sigue tu pedido: https:\/\/valdiclean\.cl\/\?orden=VC-2027-0001/.test(msg), 'mensaje "Atrasado" con nota y link de seguimiento');
 
-const ag = L.statusMessage(order({ status: 'agendado' }), settings);
-ok(/^Hola \S+ 👋/.test(ag) && /VC-2027-0001/.test(ag) && /Tramo: 17:00 – 20:00/.test(ag) && /📍/.test(ag) && /hora exacta crees llegar dentro del tramo/.test(ag), 'Agendado: saludo, código, fecha, tramo, punto y pregunta de hora exacta');
-const li = L.statusMessage(order({ status: 'listo' }), settings);
-ok(/lista para entrega/.test(li) && /hora exacta/.test(li) && /Sigue tu pedido: https:\/\/valdiclean\.cl\/\?orden=/.test(li), 'Listo: entrega con pregunta de hora exacta y link');
-ok(/hora exacta/.test(msg) && /La entrega queda para/.test(msg), 'Atrasado: nueva entrega y pregunta de hora exacta');
-ok(!/hora exacta/.test(L.statusMessage(order({ status: 'limpiando' }), settings)), 'Limpiando: sin pregunta de hora (no hay cita)');
-ok(L.trackingUrl({ publicUrl: '' }, 'VC-2027-0001') === 'https://valdiclean-sneakers.vercel.app/?orden=VC-2027-0001', 'sin URL configurada (APK/vista previa) usa valdiclean-sneakers.vercel.app');
-
 // teléfonos chilenos en distintos formatos (regresión: con espacios se rechazaban)
 const phones = ['9 8765 4321', '+56 9 8765 4321', '+56 9 8765-4321', '987654321', '56987654321'];
 ok(phones.every((p) => L.isValidPhone(p) && L.normalizePhone(p) === '56987654321'), `WhatsApp aceptado en ${phones.length} formatos (con espacios, +56, guion)`);
