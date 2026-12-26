@@ -62,6 +62,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const showBar = cart.length > 0 && (seenCart || open.has(1));
   const barRef = useRef<HTMLDivElement>(null);
   useEffect(() => { barRef.current?.toggleAttribute('inert', !showBar); }, [showBar]); // oculta: sin foco ni toques
+  // avisa al botón del Chat Zapatín para que no tape la barra
+  useEffect(() => { document.body.dataset.vcBar = showBar ? '1' : '0'; return () => { document.body.dataset.vcBar = '0'; }; }, [showBar]);
   const [date, setDate] = useState<string | null>(null);
   const [receptionSlot, setReceptionSlot] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('');
