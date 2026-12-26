@@ -42,9 +42,8 @@ body {
 .no-scrollbar { scrollbar-width: none; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
 
-/* Chat Zapatín: sube cuando aparece la barra inferior de la reserva (móvil) */
-.zapatin-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); }
-body[data-vc-bar='1'] .zapatin-fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 8.5rem); }
+/* Chat Zapatín: en móvil es una pestaña en el borde derecho (dentro del margen, no tapa botones ni texto);
+   en escritorio, botón redondo abajo a la derecha */
 @media (min-width: 1024px) {
-  .zapatin-fab, body[data-vc-bar='1'] .zapatin-fab { bottom: 1.5rem; }
+  .zapatin-fab { bottom: 1.5rem; }
 }

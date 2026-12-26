@@ -1,4 +1,4 @@
-import { Instagram, Lock, MessageCircle, Search, Smartphone } from 'lucide-react';
+import { CalendarPlus, Instagram, Lock, MessageCircle, Search, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Admin from './components/Admin';
 import BookingFlow from './components/BookingFlow';
@@ -29,6 +29,15 @@ export default function App() {
   // reservas y panel usan todo el ancho en escritorio; el seguimiento sigue angosto y centrado
   const wide = view !== 'seguimiento';
   const box = `max-w-xl mx-auto px-4 ${wide ? 'lg:max-w-6xl lg:px-6' : ''}`;
+  /** "Agendar ahora": abre "Zapatillas y Precios" (Bloque 1) y baja hasta él */
+  const bookNow = () => {
+    if (view !== 'reservas') go('reservas');
+    setTimeout(() => {
+      const b = document.querySelector<HTMLButtonElement>('button[aria-controls="bloque-1"]');
+      if (b?.getAttribute('aria-expanded') === 'false') b.click();
+      b?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+  };
   useEffect(() => {
     const h = () => setView(viewFromUrl());
     window.addEventListener('hashchange', h);
@@ -68,13 +77,18 @@ export default function App() {
         </div>
         {!admin && (
           <div className={`${box} pb-4 lg:hidden`}>
-            <p className="text-xl font-extrabold leading-snug">Tus zapatillas como nuevas en 3 días 👟✨</p>
-            <p className="text-sm text-white/75">Agenda en minutos. {cupos(cap)}.</p>
-            {view === 'reservas' && (
-              <button onClick={() => go('seguimiento')} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 px-3.5 py-2 text-sm font-bold">
-                <Search size={15} /> Sigue tu pedido
+            <p className="text-lg font-extrabold leading-snug">Tus zapatillas como nuevas en 3 días 👟✨</p>
+            <p className="text-sm text-white/75">Agenda en minutos · {cupos(cap)}.</p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={bookNow} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-brand-amber text-brand-navy px-3 py-2.5 text-sm font-extrabold shadow-md active:scale-95">
+                <CalendarPlus size={16} /> Agendar ahora
               </button>
-            )}
+              {view !== 'seguimiento' && (
+                <button onClick={() => go('seguimiento')} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 px-3 py-2.5 text-sm font-bold active:scale-95">
+                  <Search size={15} /> Sigue tu pedido
+                </button>
+              )}
+            </div>
           </div>
         )}
         {/* escritorio: una sola línea de prueba social (sin titular grande) */}
@@ -103,14 +117,7 @@ export default function App() {
             if (code) { try { const u = new URL(location.href); u.searchParams.set('orden', code); history.replaceState(null, '', u); } catch { /* */ } }
             setTrackQ(code ?? ''); go('seguimiento');
           }}
-          onBook={() => {
-            if (view !== 'reservas') go('reservas');
-            setTimeout(() => {
-              const b = document.querySelector<HTMLButtonElement>('button[aria-controls="bloque-1"]');
-              if (b?.getAttribute('aria-expanded') === 'false') b.click();
-              b?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 150);
-          }}
+          onBook={bookNow}
         />
       )}
     </div>
