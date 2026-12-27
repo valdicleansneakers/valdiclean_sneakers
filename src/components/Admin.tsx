@@ -14,7 +14,7 @@ import AdminSummary from './AdminSummary';
 import { RatingsContext, useOwnerRatings } from '../lib/ratings';
 import OwnerMotivation from './OwnerMotivation';
 import OwnerInbox from './OwnerInbox';
-import AdminCalendar, { useCalView } from './AdminCalendar';
+import AdminCalendar, { atPoint, CalToolbar, useCalView } from './AdminCalendar';
 import { useIsDesktop } from '../lib/useIsDesktop';
 import { balanceOf, paidOf } from '../lib/payment';
 import { CloudSettings, OwnerLogin, SyncChip } from './AdminCloud';
@@ -77,31 +77,36 @@ function PointCounts({ list, field }: { list: Order[]; field: 'receptionPoint' |
 /* ---------------- Agenda del día ---------------- */
 function DayView() {
   const desktop = useIsDesktop();
-  const cal = useCalView('agenda', 'Día');
+  const cal = useCalView('agenda');
   const state = useAppState();
-  if (desktop && cal.view !== 'lista') {
-    return (
-      <div className="space-y-3">
-        <div className="flex items-center justify-between"><p className="font-extrabold text-brand-navy">Agenda panorámica</p><cal.Switch /></div>
-        <AdminCalendar orders={state.orders} mode={cal.view} setMode={cal.setView} />
-      </div>
-    );
-  }
-  return <DayList calSwitch={desktop ? <cal.Switch /> : null} />;
+  // en celular: sólo la vista Día, sin selector ni filtro (igual que siempre)
+  if (!desktop) return <DayList day={cal.anchor} setDay={cal.setAnchor} point="todos" desktop={false} />;
+  return (
+    <div className="space-y-4">
+      <CalToolbar cal={cal} listLabel="Día" />
+      {cal.view === 'lista'
+        ? <DayList day={cal.anchor} setDay={cal.setAnchor} point={cal.point} desktop />
+        : <AdminCalendar orders={state.orders} mode={cal.view} setMode={cal.setView} anchor={cal.anchor} setAnchor={cal.setAnchor} point={cal.point}
+            onDay={(k) => { cal.setAnchor(k); cal.setView('lista'); }} />}
+    </div>
+  );
 }
-
-function DayList({ calSwitch }: { calSwitch: ReactNode }) {
+function DayList({ day, setDay, point, desktop }: { day: string; setDay: (k: string) => void; point: string; desktop: boolean }) {
   const state = useAppState();
-  const [day, setDay] = useState(todayKey());
   const days = useMemo(() => Array.from({ length: 15 }, (_, i) => toKey(addDays(fromKey(day), i - 7))), [day]);
   const active = state.orders.filter((o) => o.status !== 'cancelado');
-  const reception = active.filter((o) => o.receptionDate === day);
-  const cleaning = active.filter((o) => o.cleaningDate === day);
-  const delivery = active.filter((o) => o.deliveryDate === day);
+  const reception = active.filter((o) => o.receptionDate === day && (point === 'todos' || o.receptionPoint === point));
+  const cleaning = active.filter((o) => o.cleaningDate === day && atPoint(o, point));
+  const delivery = active.filter((o) => o.deliveryDate === day && (point === 'todos' || o.deliveryPoint === point));
   const used = usedOn(state, day);
   const cap = state.settings.dailyCapacity;
   const toCollect = [...new Map([...reception, ...delivery].map((o) => [o.id, o])).values()].reduce((s, o) => s + balanceOf(o), 0);
   const income = delivery.reduce((s, o) => s + paidOf(o), 0);
+  /** PC y día sin nada: una sola línea en vez de tres bloques vacíos, con salto al próximo día con pedidos */
+  const emptyDay = desktop && !reception.length && !cleaning.length && !delivery.length;
+  const nextBusy = emptyDay
+    ? active.filter((o) => atPoint(o, point)).flatMap((o) => [o.receptionDate, o.cleaningDate, o.deliveryDate]).filter((k) => k > day).sort()[0]
+    : undefined;
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => { stripRef.current?.querySelector('[data-sel="1"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [day]);
 
@@ -117,7 +122,6 @@ function DayList({ calSwitch }: { calSwitch: ReactNode }) {
 
   return (
     <div className="space-y-4 lg:max-w-3xl">
-      {calSwitch && <div className="flex justify-end">{calSwitch}</div>}
       <div className="flex items-center gap-1">
         <button className="p-2" onClick={() => setDay(toKey(addDays(fromKey(day), -1)))} aria-label="Día anterior"><ChevronLeft /></button>
         <div ref={stripRef} className="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar snap-x">
@@ -147,10 +151,17 @@ function DayList({ calSwitch }: { calSwitch: ReactNode }) {
         <div className="card p-3"><p className="text-[11px] text-slate-500">Ingresos del día</p><p className="text-lg font-black text-emerald-600">{formatCLP(income)}</p></div>
       </div>
 
+      {emptyDay ? (
+        <p className="card p-4 text-sm text-slate-500 flex flex-wrap items-center gap-2" role="status">
+          Sin recepciones, limpiezas ni entregas este día{point !== 'todos' ? ` en ${shortPoint(point)}` : ''}.
+          {nextBusy && <button className="font-bold text-brand-blue hover:underline" onClick={() => setDay(nextBusy)}>Próximo con pedidos: {formatLong(nextBusy).toLowerCase()} →</button>}
+        </p>
+      ) : (<>
       <Section title="Recepción (T-1)" icon={PackageCheck} list={reception} hl="reception" extra={<PointCounts list={reception} field="receptionPoint" />} />
       <Section title="Limpieza (T)" icon={Sparkles} list={cleaning} hl="cleaning"
         extra={<span className={`chip ${used >= cap ? 'bg-red-100 text-red-600' : 'bg-brand-cyan/15 text-brand-blue'}`}>{used}/{cap} pares</span>} />
       <Section title="Entrega (T+1)" icon={Truck} list={delivery} hl="delivery" extra={<PointCounts list={delivery} field="deliveryPoint" />} />
+      </>)}
     </div>
   );
 }
@@ -159,12 +170,13 @@ function DayList({ calSwitch }: { calSwitch: ReactNode }) {
 function OrdersView() {
   const state = useAppState();
   const desktop = useIsDesktop();
-  const cal = useCalView('pedidos', 'Lista');
+  const cal = useCalView('pedidos');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<OrderStatus | 'todos' | 'activos' | 'revisar'>('activos');
   const toReview = reviewCount(state);
   const list = state.orders
     .filter((o) => status === 'todos' || (status === 'activos' ? !['entregado', 'cancelado'].includes(o.status) : status === 'revisar' ? !!o.scheduleReview && !['entregado', 'cancelado'].includes(o.status) : o.status === status))
+    .filter((o) => !desktop || atPoint(o, cal.point))
     .filter((o) => { const t = q.toLowerCase(); return !t || o.id.toLowerCase().includes(t) || o.customerName.toLowerCase().includes(t) || o.phone.includes(t.replace(/\D/g, '') || '§') || (!!o.instagram && o.instagram.includes(normalizeInstagram(t).slice(1) || '§')); })
     .sort((a, b) => a.cleaningDate.localeCompare(b.cleaningDate));
   return (
@@ -182,12 +194,13 @@ function OrdersView() {
       </div>
       </div>
       <div className="space-y-3 min-w-0">
+        {desktop && <CalToolbar cal={cal} listLabel="Lista" />}
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-slate-500">{list.length} pedido(s) · Total {formatCLP(list.reduce((s, o) => s + o.total, 0))}</p>
-          {desktop && <cal.Switch />}
         </div>
         {desktop && cal.view !== 'lista'
-          ? <AdminCalendar orders={list} mode={cal.view} setMode={cal.setView} />
+          ? <AdminCalendar orders={list} mode={cal.view} setMode={cal.setView} anchor={cal.anchor} setAnchor={cal.setAnchor} point={cal.point}
+              onDay={(k) => { cal.setAnchor(k); cal.setView('semana'); }} />
           : (
             <div className="grid gap-3 xl:grid-cols-2 xl:items-start">
               {list.map((o) => <AdminOrderCard key={o.id} o={o} />)}
@@ -410,6 +423,7 @@ const TABS = [
 
 export default function Admin({ onExit }: { onExit: () => void }) {
   const ratings = useOwnerRatings();
+  const desktop = useIsDesktop();
   const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem(SESSION_KEY) === '1'; } catch { return false; } });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('agenda');
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'error' } | null>(null);
@@ -456,10 +470,12 @@ export default function Admin({ onExit }: { onExit: () => void }) {
             </button>
           ))}
         </nav>
+        {/* en PC la foto de motivación va compacta aquí: arriba de la agenda ocupaba media pantalla */}
+        {desktop && tab === 'agenda' && <div className="mt-3"><OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} /></div>}
       </aside>
       <div className={`animate-fade-up min-w-0 ${['pedidos', 'resumen', 'agenda'].includes(tab) ? '' : 'lg:max-w-3xl'}`} key={tab}>
         <OwnerInbox notify={(msg, kind = 'ok') => setToast({ msg, kind })} />
-        {tab === 'agenda' && <><OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} /><DayView /></>}
+        {tab === 'agenda' && <>{!desktop && <OwnerMotivation notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}<DayView /></>}
         {tab === 'resumen' && <AdminSummary notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
         {tab === 'pedidos' && <OrdersView />}
         {tab === 'clientes' && <CustomersView notify={(msg, kind = 'ok') => setToast({ msg, kind })} />}
