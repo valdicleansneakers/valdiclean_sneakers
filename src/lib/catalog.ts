@@ -44,11 +44,13 @@ export const EXTRA_IDS = Object.keys(EXTRAS) as ExtraId[];
 export const STAMPS_FOR_FREE = 4;
 export const FREE_ORDER_NUMBER = STAMPS_FOR_FREE + 1; // 5
 export const LOYALTY_LABEL = 'Fidelidad (5º pedido gratis)';
-export const LOYALTY_RULE = 'Por cada 4 pedidos completados, en tu 5º pedido te regalamos 1 limpieza de zapatilla (el servicio base de menor valor).';
+export const LOYALTY_RULE = 'Por cada 4 pedidos completados, en tu 5° pedido te regalamos la limpieza de 1 par en cualquier tipo de zapatilla. Los pedidos se suman al entregar.';
 
 /** Puntos de encuentro para recepción (T-1) y entrega (T+1) */
 export const MEETING_POINTS = ['Centro (Plaza de la República)', 'Avenida Ingeniero Raúl Sáez Sáez 1994'] as const;
 /** Para pedidos antiguos sin punto guardado */
+/** Aviso de demora que ve el cliente (la fecha elegida es el día de recepción) */
+export const DELAY_NOTICE = 'Tiempo estimado: 2 a 3 días después de la recepción. Te avisaremos por WhatsApp el estado de tu pedido y también puedes revisar el avance en «Sigue tu pedido».';
 export const pointLabel = (p?: string) => p || 'Por confirmar';
 /** Versión corta para chips: "Centro" / "Av. Raúl Sáez 1994" */
 export const shortPoint = (p?: string) =>

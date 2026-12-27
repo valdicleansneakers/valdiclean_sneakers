@@ -1,5 +1,5 @@
 import type { Order } from '../types';
-import { EXTRAS, LOYALTY_LABEL, PACK_LABEL, pointLabel, SERVICES } from './catalog';
+import { DELAY_NOTICE, EXTRAS, LOYALTY_LABEL, PACK_LABEL, pointLabel, SERVICES } from './catalog';
 import { formatCLP, formatLong } from './format';
 import { trackingUrl } from './status';
 import { receiptFileName } from './receipt';
@@ -13,9 +13,7 @@ export function whatsappSummary(o: Order): string {
   lines.push('');
   lines.push(`📥 Recepción: ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
   lines.push(`   📍 ${pointLabel(o.receptionPoint)}`);
-  lines.push(`🧼 Limpieza en taller: ${formatLong(o.cleaningDate)}`);
-  lines.push(`📦 Entrega: ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
-  lines.push(`   📍 ${pointLabel(o.deliveryPoint)}`);
+  lines.push(`⏱️ ${DELAY_NOTICE}`);
   lines.push('');
   o.pairs.forEach((p, i) => {
     lines.push(`*Par ${i + 1}*${p.note ? ` – ${p.note}` : ''}`);

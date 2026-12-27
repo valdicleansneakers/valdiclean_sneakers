@@ -63,7 +63,7 @@ const RULES: Rule[] = [
     words: ['extra', 'extras', 'adicional', 'adicionales', 'blanqueamiento', 'blanquear', 'amarilla', 'amarillenta', 'oxidada', 'oxidacion', 'repelente', 'impermeabilizar', 'impermeable', 'pegado', 'pegar', 'despegada', 'despegado', 'barro', 'suciedad', 'extrema'],
     answer: () => ({
       intent: 'extras',
-      text: ['Extras por par (se suman al servicio):', ...Object.values(E).map((x) => `• ${x.name}: +${clp(x.price)}`), 'Los eliges en el Bloque 1, en cada par.'].join('\n'),
+      text: ['Extras por par (se suman al servicio):', ...Object.values(E).map((x) => `• ${x.name}: +${clp(x.price)}`), 'Los eliges en «Agenda tu limpieza», en cada par.'].join('\n'),
       actions: [{ label: 'Agendar ahora', kind: 'book' }],
     }),
   },
@@ -105,7 +105,7 @@ const RULES: Rule[] = [
     words: ['cupo', 'cupos', 'capacidad', 'disponibilidad', 'disponible', 'maximo', 'limite', 'cuantos pares', 'hay hora', 'quedan'],
     answer: (c) => ({
       intent: 'cupos',
-      text: `Trabajamos con cupos limitados: ${pares(c.dailyCapacity)} por día de limpieza, para cuidar cada zapatilla. En el Bloque 2 ves los días y tramos que quedan disponibles.`,
+      text: `Trabajamos con cupos limitados: ${pares(c.dailyCapacity)} por día de limpieza, para cuidar cada zapatilla. En «Fecha y horarios» ves los días y tramos que quedan disponibles.`,
       actions: [{ label: 'Ver fechas', kind: 'book' }],
     }),
   },
@@ -114,7 +114,7 @@ const RULES: Rule[] = [
     words: ['donde', 'punto', 'puntos', 'direccion', 'ubicacion', 'ubicados', 'plaza', 'centro', 'raul', 'saez', 'retiro', 'retirar', 'dejar', 'entregar', 'valdivia', 'domicilio', 'local'],
     answer: () => ({
       intent: 'puntos',
-      text: `Coordinamos recepción y entrega en Valdivia, en dos puntos:\n📍 ${MEETING_POINTS[0]}\n📍 ${MEETING_POINTS[1]}\nEliges el punto y el tramo horario al agendar (Bloque 2).`,
+      text: `Coordinamos recepción y entrega en Valdivia, en dos puntos:\n📍 ${MEETING_POINTS[0]}\n📍 ${MEETING_POINTS[1]}\nEliges el punto y el tramo horario de recepción al agendar, en «Fecha y horarios».`,
       actions: [{ label: 'Agendar ahora', kind: 'book' }],
     }),
   },
@@ -123,7 +123,7 @@ const RULES: Rule[] = [
     words: ['demora', 'demoran', 'tarda', 'tardan', 'plazo', 'cuando esta', 'cuantos dias', 'dias', 'rapido', 'listas', 'listo'],
     answer: () => ({
       intent: 'plazos',
-      text: 'El proceso es de 3 días: recibimos tus zapatillas el día anterior, las limpiamos en el taller y te las entregamos al día siguiente. Si el secado se alarga (por ejemplo con gamuza y mucha humedad), te avisamos por WhatsApp.',
+      text: 'La fecha que eliges al agendar es el día en que nos entregas tus zapatillas. El tiempo estimado es de 2 a 3 días después de la recepción: te avisamos por WhatsApp el estado de tu pedido y también puedes revisar el avance en «Sigue tu pedido». Si el secado se alarga (por ejemplo con gamuza y mucha humedad), te avisamos.',
     }),
   },
   {
@@ -148,8 +148,8 @@ const RULES: Rule[] = [
       intent: 'agendar',
       text: [
         'Agendar es rapidito:',
-        '1. Elige tu servicio y suma pares con + (Bloque 1).',
-        `2. Elige fecha, tramo y punto (Bloque 2). Hay ${pares(c.dailyCapacity)} por día.`,
+        '1. Elige el material y suma pares en «Agenda tu limpieza».',
+        `2. Elige el día de recepción, el tramo y el punto en «Fecha y horarios». Hay ${pares(c.dailyCapacity)} por día.`,
         '3. Completa tus datos y confirma: te queda el comprobante PDF con código QR.',
         '4. Pagas al retirar, por transferencia o efectivo.',
         'Después sigues tu pedido en vivo con tu código VC-…',

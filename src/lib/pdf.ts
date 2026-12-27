@@ -5,7 +5,7 @@ import { STATUS_LABEL, trackingUrl } from './status';
 import { getState } from './store';
 import QRCode from 'qrcode';
 import type { Customer, Order } from '../types';
-import { EXTRAS, FREE_ORDER_NUMBER, LOYALTY_LABEL, LOYALTY_RULE, PACK_LABEL, pointLabel, SERVICES, STAMPS_FOR_FREE } from './catalog';
+import { EXTRAS, FREE_ORDER_NUMBER, LOYALTY_LABEL, LOYALTY_RULE, PACK_LABEL, pointLabel, SERVICES, STAMPS_FOR_FREE, DELAY_NOTICE } from './catalog';
 import { formatCLP, formatLong, formatPhone } from './format';
 
 const NAVY: [number, number, number] = [13, 59, 102];
@@ -89,12 +89,11 @@ export async function buildReceiptPDF(order: Order, customer?: Customer): Promis
 
   // Fechas
   y = 78;
+  // la fecha elegida es la de recepción; el tiempo de demora va en un aviso aparte
   const boxes = [
     { t: 'RECEPCIÓN', d: formatLong(order.receptionDate), s: order.receptionSlot, p: pointLabel(order.receptionPoint), c: BLUE },
-    { t: 'LIMPIEZA', d: formatLong(order.cleaningDate), s: 'En taller', p: '', c: CYAN },
-    { t: 'ENTREGA', d: formatLong(order.deliveryDate), s: order.deliverySlot, p: pointLabel(order.deliveryPoint), c: NAVY },
   ];
-  const bw = (W - 2 * M - 8) / 3;
+  const bw = (W - 2 * M - 4) / 2;
   boxes.forEach((b, i) => {
     const x = M + i * (bw + 4);
     doc.setDrawColor(...b.c); doc.setLineWidth(0.5);
@@ -113,6 +112,16 @@ export async function buildReceiptPDF(order: Order, customer?: Customer): Promis
       doc.text(doc.splitTextToSize(b.p, bw - 9) as string[], x + 5, y + 27);
     }
   });
+  {
+    const x = M + bw + 4;
+    doc.setDrawColor(...CYAN); doc.setLineWidth(0.5);
+    doc.roundedRect(x, y, bw, 32, 2, 2, 'S');
+    doc.setFillColor(...CYAN); doc.rect(x, y, 2, 32, 'F');
+    doc.setTextColor(...CYAN); doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+    doc.text('TIEMPO ESTIMADO', x + 5, y + 6);
+    doc.setTextColor(30, 41, 59); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    doc.text(doc.splitTextToSize(DELAY_NOTICE, bw - 9) as string[], x + 5, y + 12);
+  }
 
   // Tabla
   y = 120;

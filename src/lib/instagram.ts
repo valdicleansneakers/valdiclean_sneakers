@@ -1,5 +1,5 @@
 import type { Customer, Order } from '../types';
-import { EXTRAS, FREE_ORDER_NUMBER, LOYALTY_LABEL, PACK_LABEL, PACK_MIN_PAIRS, pointLabel, SERVICES, STAMPS_FOR_FREE } from './catalog';
+import { EXTRAS, FREE_ORDER_NUMBER, LOYALTY_LABEL, PACK_LABEL, PACK_MIN_PAIRS, pointLabel, SERVICES, STAMPS_FOR_FREE, DELAY_NOTICE } from './catalog';
 import { formatCLP, formatLong } from './format';
 import { receiptFileName } from './receipt';
 import { trackingUrl } from './status';
@@ -25,9 +25,7 @@ export function instagramSummary(o: Order, c?: Customer): string {
   L.push('');
   L.push(`📥 Recepción: ${formatLong(o.receptionDate)}, ${o.receptionSlot}`);
   L.push(`   📍 ${pointLabel(o.receptionPoint)}`);
-  L.push(`🧼 Limpieza en taller: ${formatLong(o.cleaningDate)}`);
-  L.push(`📦 Entrega: ${formatLong(o.deliveryDate)}, ${o.deliverySlot}`);
-  L.push(`   📍 ${pointLabel(o.deliveryPoint)}`);
+  L.push(`⏱️ ${DELAY_NOTICE}`);
   L.push('');
   o.pairs.forEach((p, i) => {
     const extras = p.extras.map((e) => EXTRAS[e].name).join(' + ');
