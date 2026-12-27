@@ -5,13 +5,16 @@ import { formatShort } from '../lib/format';
 import { markSeen, useInboxAlerts, useNewOrders } from '../lib/inbox';
 import { disablePush, enablePush, getPushState, testPush, type PushState } from '../lib/push';
 import { useAppState } from '../lib/store';
+import { useIsDesktop } from '../lib/useIsDesktop';
 
 type Notify = (m: string, k?: 'ok' | 'error') => void;
 
-/** Activar Web Push en este teléfono (sólo panel del dueño; el permiso se pide al tocar el botón) */
+/** Activar Web Push en este teléfono o computador (sólo panel del dueño; el permiso se pide al tocar el botón) */
 function PushControl({ notify, compact, boxed = false }: { notify: Notify; compact: boolean; boxed?: boolean }) {
   const [st, setSt] = useState<PushState>('checking');
   const [busy, setBusy] = useState(false);
+  const pc = useIsDesktop();
+  const dev = pc ? 'este computador' : 'este teléfono';
   const refresh = () => getPushState().then(setSt).catch(() => setSt('unsupported'));
   useEffect(() => { refresh(); }, []);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -25,25 +28,31 @@ function PushControl({ notify, compact, boxed = false }: { notify: Notify; compa
     return box(
       <div className={`flex items-center gap-2 text-xs ${compact ? '' : 'pt-2 border-t border-slate-100'}`}>
         <BellRing size={14} className="text-emerald-600 shrink-0" />
-        <span className="flex-1 text-slate-600">Notificaciones activas en este teléfono</span>
+        <span className="flex-1 text-slate-600">Notificaciones activas en {dev}{pc && <span className="text-slate-400"> · llegan mientras el navegador esté abierto</span>}</span>
         <button className="font-bold text-brand-blue inline-flex items-center gap-1" disabled={busy}
           onClick={() => run(async () => { const r = await testPush(); if (!r.sent) throw new Error('No se pudo entregar la prueba. Revisa la configuración de la Edge Function.'); }, 'Prueba enviada: debería llegar en segundos')}>
           {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Probar
         </button>
-        <button className="font-semibold text-slate-400" disabled={busy} onClick={() => run(disablePush, 'Notificaciones desactivadas en este teléfono')}>Desactivar</button>
+        <button className="font-semibold text-slate-400" disabled={busy} onClick={() => run(disablePush, `Notificaciones desactivadas en ${dev}`)}>Desactivar</button>
       </div>
     );
   }
   const note: Partial<Record<PushState, string>> = {
-    denied: 'Las notificaciones están bloqueadas en este navegador. Actívalas en los ajustes del sitio (candado junto a la dirección). Mientras tanto, te avisamos con sonido cuando la app está abierta.',
+    denied: pc
+      ? 'El navegador de este computador bloqueó las notificaciones. Haz clic en el candado junto a la dirección → Notificaciones → Permitir, y recarga la página. Revisa también que las notificaciones del navegador estén activadas en Windows o macOS. Mientras tanto, te avisamos con sonido cuando el panel está abierto.'
+      : 'Las notificaciones están bloqueadas en este navegador. Actívalas en los ajustes del sitio (candado junto a la dirección). Mientras tanto, te avisamos con sonido cuando la app está abierta.',
+    insecure: 'Las notificaciones push sólo funcionan en la dirección segura (https://valdiclean-sneakers.vercel.app). Abre el panel desde ahí para activarlas.',
     'needs-install': 'En iPhone: toca Compartir → “Agregar a pantalla de inicio”, abre la app desde ese ícono y vuelve aquí para activar las notificaciones.',
-    unsupported: 'Este navegador no permite notificaciones push. Te avisamos con sonido y contador cuando la app está abierta.',
+    unsupported: pc
+      ? 'Este navegador no permite notificaciones push. Usa Chrome, Edge, Firefox o Safari actualizado. Mientras tanto, te avisamos con sonido y contador cuando el panel está abierto.'
+      : 'Este navegador no permite notificaciones push. Te avisamos con sonido y contador cuando la app está abierta.',
   };
   return box(
     <div className={`space-y-1.5 ${compact ? '' : 'pt-2 border-t border-slate-100'}`}>
+      {st === 'off' && pc && <p className="text-[11px] text-slate-500">El navegador te pedirá permiso: elige <b>Permitir</b>. Puedes activarlas también en tu celular; cada dispositivo recibe sus avisos.</p>}
       {st === 'off' && (
-        <button className="btn-navy w-full py-2.5 text-sm" disabled={busy} onClick={() => run(enablePush, '¡Listo! Te avisaremos cada reserva nueva en este teléfono')}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />} Activar notificaciones en este teléfono
+        <button className="btn-navy w-full lg:w-auto lg:px-5 py-2.5 text-sm" disabled={busy} onClick={() => run(enablePush, `¡Listo! Te avisaremos cada reserva nueva en ${dev}`)}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />} Activar notificaciones en {dev}
         </button>
       )}
       {note[st] && <p className="text-[11px] text-slate-500 flex gap-1.5"><BellOff size={13} className="shrink-0 mt-0.5" /> {note[st]}</p>}
