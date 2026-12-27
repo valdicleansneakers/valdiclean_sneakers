@@ -1,11 +1,11 @@
 /**
  * Notificaciones Web Push SÓLO para el panel del dueño.
  * Notification.requestPermission() se llama únicamente desde enablePush(), que sólo usa el botón
- * "Activar notificaciones en este teléfono" del panel. La vista pública nunca importa este módulo.
+ * "Activar notificaciones en este teléfono / computador" del panel (misma lógica en celular y PC). La vista pública nunca importa este módulo.
  */
 import { deletePushSubscription, getVapidPublicKey, remoteEnabled, savePushSubscription, sendTestPush } from './remote';
 
-export type PushState = 'checking' | 'no-server' | 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
+export type PushState = 'checking' | 'no-server' | 'insecure' | 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
 const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -20,6 +20,7 @@ async function registration(): Promise<ServiceWorkerRegistration> {
 
 export async function getPushState(): Promise<PushState> {
   if (!remoteEnabled) return 'no-server';
+  if (!window.isSecureContext) return 'insecure'; // push exige HTTPS (o localhost)
   if (!supported()) return isIOS() && !isStandalone() ? 'needs-install' : 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
   if (Notification.permission !== 'granted') return 'off';
