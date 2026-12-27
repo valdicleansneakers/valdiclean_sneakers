@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from 'react';
  */
 const KEY = 'vc_splash_seen';
 const SRC = `${import.meta.env.BASE_URL}splash-valdiclean.mp4`;
-const POSTER = `${import.meta.env.BASE_URL}logo-valdiclean.png`;
+const POSTER = `${import.meta.env.BASE_URL}splash-poster.jpg`; // primer cuadro del video (sin parpadeo)
+const BG = '#ECEBED'; // color del borde del video, para que no se noten sus límites
+const FADE = 'radial-gradient(ellipse 72% 72% at center, #000 62%, transparent 100%)'; // funde los bordes del video con el fondo
 const AFTER_START_MS = 3500;  // tope una vez que el video empezó
 const NO_START_MS = 2500;     // si no arranca (bloqueado/lento), entrar igual
 const HARD_CAP_MS = 6500;     // máximo absoluto
@@ -50,10 +52,11 @@ export default function Splash() {
 
   if (!show) return null;
   return (
-    <div className={`fixed inset-0 z-[60] bg-white flex items-center justify-center transition-opacity duration-300 ${leaving ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+    <div style={{ backgroundColor: BG }} className={`fixed inset-0 z-[60] flex items-center justify-center transition-opacity duration-300 ${leaving ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
       role="dialog" aria-label="Valdiclean Sneakers" aria-live="polite">
       <video ref={video} src={SRC} poster={POSTER} autoPlay muted playsInline preload="auto" disablePictureInPicture
-        className="w-full h-full max-w-[min(92vw,720px)] max-h-[82vh] lg:max-h-[78vh] object-contain"
+        style={{ WebkitMaskImage: FADE, maskImage: FADE, height: 'min(92vh, 177.78vw)' }}
+        className="aspect-[9/16] w-auto max-w-full object-contain"
         onPlaying={() => { if (!started.current) { started.current = true; setTimeout(close, AFTER_START_MS); } }}
         onEnded={close} onError={close} onAbort={close} />
       <button type="button" onClick={close}
