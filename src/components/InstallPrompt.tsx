@@ -1,6 +1,7 @@
 import { Download, Share, SquarePlus, MoreVertical, Smartphone, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Modal } from './ui';
+import { useIsDesktop } from '../lib/useIsDesktop';
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 const DISMISS_KEY = 'valdiclean:install-dismissed';
@@ -14,6 +15,8 @@ export default function InstallPrompt({ forceOpen, onClose }: { forceOpen?: bool
   const [banner, setBanner] = useState(false);
   const [modal, setModal] = useState(false);
   const [deferred, setDeferred] = useState<BIPEvent | null>(null);
+  /** en PC (≥1024px) el aviso flotante "Instala en tu celular" no se muestra ni se programa */
+  const desktop = useIsDesktop();
 
   useEffect(() => {
     if (isStandalone() || isNative()) return;
@@ -21,7 +24,8 @@ export default function InstallPrompt({ forceOpen, onClose }: { forceOpen?: bool
     window.addEventListener('beforeinstallprompt', h);
     let dismissed = false;
     try { dismissed = localStorage.getItem(DISMISS_KEY) === '1'; } catch { /* */ }
-    const t = dismissed ? undefined : setTimeout(() => setBanner(true), 2500);
+    const wide = window.matchMedia?.('(min-width: 1024px)').matches;
+    const t = dismissed || wide ? undefined : setTimeout(() => { if (!window.matchMedia?.('(min-width: 1024px)').matches) setBanner(true); }, 2500);
     return () => { window.removeEventListener('beforeinstallprompt', h); if (t) clearTimeout(t); };
   }, []);
   useEffect(() => { if (forceOpen) setModal(true); }, [forceOpen]);
@@ -38,8 +42,8 @@ export default function InstallPrompt({ forceOpen, onClose }: { forceOpen?: bool
   const ios = isIOS();
   return (
     <>
-      {banner && !modal && (
-        <div className="fixed top-3 inset-x-3 z-50 max-w-md mx-auto card p-3 flex items-center gap-3 animate-fade-up" style={{ top: 'calc(env(safe-area-inset-top) + .75rem)' }}>
+      {banner && !modal && !desktop && (
+        <div className="lg:hidden fixed top-3 inset-x-3 z-50 max-w-md mx-auto card p-3 flex items-center gap-3 animate-fade-up" style={{ top: 'calc(env(safe-area-inset-top) + .75rem)' }}>
           <img src="./icon-192.png" alt="" className="w-10 h-10 rounded-xl border border-slate-100" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold text-brand-navy">Instala Valdiclean en tu celular</p>
