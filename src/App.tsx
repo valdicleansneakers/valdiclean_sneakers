@@ -30,7 +30,7 @@ export default function App() {
   // reservas y panel usan todo el ancho en escritorio; el seguimiento sigue angosto y centrado
   const wide = view !== 'seguimiento';
   const box = `max-w-xl mx-auto px-4 ${wide ? 'lg:max-w-6xl lg:px-6' : ''}`;
-  /** "Haz tu pedido": abre "Zapatillas y Precios" (Bloque 1), baja suave hasta él y le da el foco */
+  /** "Haz tu pedido": abre "Agenda tu limpieza", baja suave hasta él y le da el foco */
   const bookNow = () => {
     if (view !== 'reservas') go('reservas');
     setTimeout(() => {
