@@ -14,6 +14,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <!-- inicio sin parpadeo: blanco desde el primer cuadro hasta que el splash animado toma el relevo (1 vez por sesión) -->
+    <style>html.vc-boot body::after{content:"";position:fixed;inset:0;background:#fff;z-index:60}</style>
+    <script>try{if(!sessionStorage.getItem('vc_splash_seen')){document.documentElement.classList.add('vc-boot');setTimeout(function(){document.documentElement.classList.remove('vc-boot')},4000)}}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>
