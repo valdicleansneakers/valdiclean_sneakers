@@ -212,7 +212,7 @@ una reserva pública no pueda traer un abono u hora inventados.
 
 ## Video de inicio (splash)
 
-Sube el video a `public/splash-valdiclean.mp4` (H.264, ≈3 s, fondo blanco). Se muestra una vez por sesión
+Video en `public/splash-valdiclean.mp4` (H.264 720×1280, 30 fps, sin audio, ≈0,4 MB). Se muestra una vez por sesión
 (`sessionStorage: vc_splash_seen`), se omite con "reducir movimiento", tiene botón "Saltar" y, si el video
 no existe, falla o el navegador lo bloquea, la app entra igual (tope de seguridad de ~3,5 s tras empezar).
-Mientras carga se ve `public/logo-valdiclean.png` como imagen fija.
+Mientras carga se ve `public/splash-poster.jpg` (primer cuadro del video) como imagen fija.
