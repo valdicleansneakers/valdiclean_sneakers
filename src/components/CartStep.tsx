@@ -176,7 +176,7 @@ export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, re
           <p>
             {date
               ? <>Alcanzaste los <b>{maxPairs} cupo{maxPairs !== 1 ? 's' : ''} libre{maxPairs !== 1 ? 's' : ''}</b> del {formatLong(date)}. Para agregar más pares, ajusta la cantidad o{' '}
-                <button type="button" onClick={onOpenDate} className="font-bold underline text-brand-blue">cambia de fecha en el bloque 2</button>.</>
+                <button type="button" onClick={onOpenDate} className="font-bold underline text-brand-blue">cambia de fecha en Fecha y horarios</button>.</>
               : <>Llegaste al máximo de <b>{maxPairs} pares</b> por reserva.</>}
           </p>
         </div>

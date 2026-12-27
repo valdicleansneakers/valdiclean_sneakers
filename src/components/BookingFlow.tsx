@@ -5,7 +5,7 @@ import type { CartPair, Order, ResultCase } from '../types';
 import { EXTRAS, SERVICES, shortPoint } from '../lib/catalog';
 import { formatCLP, formatLong, formatShort, isValidInstagram, isValidPhone, normalizeInstagram, normalizePhone, uid } from '../lib/format';
 import { calculateOrderPricing } from '../lib/pricing';
-import { dayAvailability, freeOn } from '../lib/schedule';
+import { cycleFor, dayAvailability, freeOn } from '../lib/schedule';
 import { createOrder, useAppState, type NewOrderInput } from '../lib/store';
 import CalendarStep from './CalendarStep';
 import CartStep from './CartStep';
@@ -35,7 +35,6 @@ function Block({ id, title, icon: I, summary, done, open, onToggle, children, in
           {done ? <Check size={18} strokeWidth={3} /> : <I size={17} />}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-brand-cyan">Bloque {id}</span>
           <span className="block font-extrabold text-brand-navy leading-tight">{title}</span>
           <span className="block text-sm text-slate-500 truncate">{summary}</span>
         </span>
@@ -52,13 +51,15 @@ function Block({ id, title, icon: I, summary, done, open, onToggle, children, in
 
 /** tope de seguridad por reserva (no por día); la disponibilidad diaria la controla el calendario */
 const MAX_PAIRS_PER_ORDER = 20;
+/** Nombres naturales de cada sección (sin "Bloque N") */
+const GO_TO: Record<number, string> = { 1: 'Agenda tu limpieza', 2: 'Fecha y horarios', 3: 'Tus datos', 4: 'Confirmación' };
 
 export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const state = useAppState();
   const [open, setOpen] = useState<Set<BlockId>>(() => new Set<BlockId>([1]));
   const [cart, setCart] = useState<CartPair[]>([]);
   const desktop = useIsDesktop();
-  // la barra inferior aparece sólo después de abrir "Zapatillas y Precios" y con al menos 1 par
+  // la barra inferior aparece sólo después de abrir "Agenda tu limpieza" y con al menos 1 par
   const [seenCart, setSeenCart] = useState(false);
   useEffect(() => { if (open.has(1)) setSeenCart(true); }, [open]);
   const showBar = cart.length > 0 && (seenCart || open.has(1));
@@ -67,6 +68,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   // avisa al botón del Chat Zapatín para que no tape la barra
   useEffect(() => { document.body.dataset.vcBar = showBar ? '1' : '0'; return () => { document.body.dataset.vcBar = '0'; }; }, [showBar]);
   const [date, setDate] = useState<string | null>(null);
+  /** `date` es el día de taller (interno); el cliente ve y elige el día de recepción */
+  const recDate = date ? cycleFor(state.settings, date).reception : null;
   const [receptionSlot, setReceptionSlot] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('');
   const [receptionPoint, setReceptionPoint] = useState('');
@@ -129,10 +132,10 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   const missing: { block: BlockId; text: string }[] = [];
   if (!pairsOk) missing.push({ block: 1, text: 'Agrega al menos 1 par de zapatillas' });
-  if (!date) missing.push({ block: 2, text: 'Elige tu día de limpieza' });
-  else if (!dateFits) missing.push({ block: 2, text: `El ${formatLong(date)} ya no tiene cupos para ${cart.length} pares: elige otro día` });
-  if (!receptionPoint || !deliveryPoint) missing.push({ block: 2, text: 'Elige los puntos de recepción y entrega' });
-  if (!receptionSlot || !deliverySlot) missing.push({ block: 2, text: 'Elige los horarios de recepción y entrega' });
+  if (!date) missing.push({ block: 2, text: 'Elige el día de recepción' });
+  else if (!dateFits) missing.push({ block: 2, text: `El ${formatLong(recDate ?? date)} ya no tiene cupos para ${cart.length} pares: elige otro día` });
+  if (!receptionPoint || !deliveryPoint) missing.push({ block: 2, text: 'Elige dónde nos entregas tus zapatillas' });
+  if (!receptionSlot || !deliverySlot) missing.push({ block: 2, text: 'Elige el horario de recepción' });
   if (name.trim().length < 2) missing.push({ block: 3, text: 'Escribe tu nombre' });
   if (!phone.trim() && !igTyped) missing.push({ block: 3, text: 'Deja tu WhatsApp o tu Instagram' });
   if (phoneBad) missing.push({ block: 3, text: 'Corrige tu WhatsApp (9 dígitos, ej. 9 1234 5678)' });
@@ -141,7 +144,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   /* ---------- pre-cargar desde "Últimos resultados" ---------- */
   const pickResult = (r: ResultCase) => {
     if (cart.length >= maxPairs) {
-      setToast({ msg: date ? `El ${formatShort(date)} no tiene más cupos. Cambia la fecha en el bloque 2.` : `Máximo ${MAX_PAIRS_PER_ORDER} pares por reserva.`, kind: 'error' });
+      setToast({ msg: date ? `El ${formatShort(recDate ?? date)} no tiene más cupos. Cambia la fecha en Fecha y horarios.` : `Máximo ${MAX_PAIRS_PER_ORDER} pares por reserva.`, kind: 'error' });
       return;
     }
     setCart([...cart, { id: uid(), service: r.service, extras: [...r.extras], note: r.title }]);
@@ -191,8 +194,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   /* ---------- resúmenes de encabezado ---------- */
   const s1 = pairsOk ? `${cart.length} par${cart.length !== 1 ? 'es' : ''} · ${formatCLP(totals.totalFinal)}${totals.packApplied ? ' · -15% pack' : ''}` : 'Servicios, extras y precios';
   const s2 = date
-    ? `${formatShort(date)}${receptionPoint || deliveryPoint ? ` · ${shortPoint(receptionPoint)} → ${shortPoint(deliveryPoint)}` : ''}`
-    : 'Revisa cupos, puntos y horarios';
+    ? `Recepción ${formatShort(recDate ?? date)}${receptionSlot ? ` · ${receptionSlot}` : ''}${receptionPoint ? ` · ${shortPoint(receptionPoint)}` : ''}`
+    : 'Elige el día en que nos entregas tus zapatillas';
   const s3 = contactOk ? `${name.trim()}${igOk ? ` · ${normalizeInstagram(instagram)}` : ''}${customer ? ` · ${customer.freeCredits > 0 ? '🎁 5º pedido gratis disponible' : `${customer.stamps}/4 pedidos`}` : ''}` : 'Nombre, WhatsApp o Instagram y Club Valdiclean';
   const s4 = allOk ? 'Todo listo para agendar ✓' : `Falta${missing.length > 1 ? 'n' : ''} ${missing.length} dato${missing.length > 1 ? 's' : ''}`;
   const reg = (id: BlockId) => (el: HTMLElement | null) => { refs.current[id] = el; };
@@ -216,22 +219,22 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   const intro = (
     <div className="mb-3 space-y-2" id="haz-tu-pedido">
-      <p className="text-sm text-slate-500 pr-9 lg:pr-0">Abre los bloques en el orden que quieras. Toca un bloque para desplegarlo o cerrarlo.</p>
+      <p className="text-sm text-slate-500 pr-9 lg:pr-0">Completa las secciones en el orden que quieras. Toca una sección para desplegarla o cerrarla.</p>
       <HowToBook dailyCapacity={dailyCapacity} onStart={() => openBlock(1)} />
     </div>
   );
   const blocksTop = (
     <>
-        <Block id={1} title="Zapatillas y Precios" icon={ShoppingBag} summary={s1} done={pairsOk} open={open.has(1)} onToggle={() => toggle(1)} innerRef={reg(1)}>
+        <Block id={1} title="Agenda tu limpieza" icon={ShoppingBag} summary={s1} done={pairsOk} open={open.has(1)} onToggle={() => toggle(1)} innerRef={reg(1)}>
           <CartStep redeemLoyalty={redeem} cart={cart} setCart={setCart} maxPairs={maxPairs} dailyCapacity={dailyCapacity} date={date} onOpenDate={() => openBlock(2)} />
         </Block>
 
-        <Block id={2} title="Fecha y Horarios" icon={CalendarCheck} summary={s2} done={scheduleOk} open={open.has(2)} onToggle={() => toggle(2)} innerRef={reg(2)}>
+        <Block id={2} title="Fecha y horarios" icon={CalendarCheck} summary={s2} done={scheduleOk} open={open.has(2)} onToggle={() => toggle(2)} innerRef={reg(2)}>
           {date && !dateFits && cart.length > 0 && (
             <div className="mb-3 flex gap-2 items-start rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
               <AlertTriangle size={18} className="flex-shrink-0 mt-0.5" />
-              <p>El {formatLong(date)} tiene <b>{freeOnDate} cupo{freeOnDate !== 1 ? 's' : ''} libre{freeOnDate !== 1 ? 's' : ''}</b> y llevas <b>{cart.length} pares</b>. Elige otro día o{' '}
-                <button type="button" className="font-bold underline" onClick={() => openBlock(1)}>ajusta la cantidad en el bloque 1</button>.</p>
+              <p>El {formatLong(recDate ?? date)} tiene <b>{freeOnDate} cupo{freeOnDate !== 1 ? 's' : ''} libre{freeOnDate !== 1 ? 's' : ''}</b> y llevas <b>{cart.length} pares</b>. Elige otro día o{' '}
+                <button type="button" className="font-bold underline" onClick={() => openBlock(1)}>ajusta la cantidad en Agenda tu limpieza</button>.</p>
             </div>
           )}
           <CalendarStep pairs={cart.length} date={date} setDate={setDate}
@@ -243,11 +246,11 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   );
   const blocksBottom = (
     <>
-        <Block id={3} title="Tus Datos" icon={UserRound} summary={s3} done={contactOk} open={open.has(3)} onToggle={() => toggle(3)} innerRef={reg(3)}>
+        <Block id={3} title="Tus datos" icon={UserRound} summary={s3} done={contactOk} open={open.has(3)} onToggle={() => toggle(3)} innerRef={reg(3)}>
           <CustomerStep {...{ name, setName, phone, setPhone, instagram, setInstagram, notes, setNotes, cart, redeemLoyalty, setRedeemLoyalty }} />
         </Block>
 
-        <Block id={4} title="Confirmación y Vista Previa" icon={ClipboardCheck} summary={s4} done={false} open={open.has(4)} onToggle={() => toggle(4)} innerRef={reg(4)}>
+        <Block id={4} title="Confirmación y vista previa" icon={ClipboardCheck} summary={s4} done={false} open={open.has(4)} onToggle={() => toggle(4)} innerRef={reg(4)}>
           <div className="space-y-3">
             {missing.length > 0 && (
               <div className="rounded-xl border border-brand-amber/60 bg-brand-amber/10 p-3.5" role="status">
@@ -257,7 +260,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
                     <li key={m.text} className="flex items-center justify-between gap-2 text-sm">
                       <span className="text-[#7a5600]">• {m.text}</span>
                       <button type="button" onClick={() => openBlock(m.block)}
-                        className="flex-shrink-0 chip bg-white border border-brand-amber text-brand-navy py-1">Abrir bloque {m.block} →</button>
+                        className="flex-shrink-0 chip bg-white border border-brand-amber text-brand-navy py-1">Ir a {GO_TO[m.block]} →</button>
                     </li>
                   ))}
                 </ul>

@@ -1,7 +1,7 @@
-import { AlertTriangle, CalendarDays, Check, ChevronLeft, Clock, Copy, MapPin, PackageCheck, RefreshCw, Search, Sparkles, Truck, Wifi } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, ChevronLeft, Clock, Copy, Hourglass, MapPin, PackageCheck, RefreshCw, Search, Sparkles, Truck, Wifi } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { OrderStatus } from '../types';
-import { EXTRAS, pointLabel, SERVICES } from '../lib/catalog';
+import { DELAY_NOTICE, EXTRAS, pointLabel, SERVICES } from '../lib/catalog';
 import { formatCLP, formatLong } from '../lib/format';
 import { getRemoteStatus, subscribeTracking, trackRemote, useRemoteStatus } from '../lib/remote';
 import { STATUS_COLOR, STATUS_FLOW, STATUS_LABEL, STATUS_SHORT, lastUpdate, progressStage, trackingUrl } from '../lib/status';
@@ -106,15 +106,6 @@ function Detail({ t, onRefresh, refreshing, live, token }: { t: TrackOrder; onRe
 
       <div className="card p-4 grid gap-3">
         <div className="flex gap-3">
-          <span className="w-9 h-9 rounded-full bg-brand-navy text-white grid place-items-center shrink-0"><Truck size={17} /></span>
-          <div className="text-sm">
-            <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Entrega</p>
-            <p className="font-bold text-brand-navy">{formatLong(t.deliveryDate)} · {t.deliverySlot}</p>
-            {hora && meeting === 'entrega' && <p className="font-bold text-brand-blue">⏰ Hora acordada: {hora}</p>}
-            <p className="text-slate-600 flex items-start gap-1"><MapPin size={14} className="mt-0.5 shrink-0" /> {pointLabel(t.deliveryPoint)}</p>
-          </div>
-        </div>
-        <div className="flex gap-3 opacity-80">
           <span className="w-9 h-9 rounded-full bg-brand-blue text-white grid place-items-center shrink-0"><PackageCheck size={17} /></span>
           <div className="text-sm">
             <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Recepción</p>
@@ -123,7 +114,17 @@ function Detail({ t, onRefresh, refreshing, live, token }: { t: TrackOrder; onRe
             <p className="text-slate-600 flex items-start gap-1"><MapPin size={14} className="mt-0.5 shrink-0" /> {pointLabel(t.receptionPoint)}</p>
           </div>
         </div>
-        <p className="text-xs text-slate-500">Limpieza en taller: {formatLong(t.cleaningDate)}</p>
+        {hora && meeting === 'entrega' && (
+          <div className="flex gap-3">
+            <span className="w-9 h-9 rounded-full bg-brand-navy text-white grid place-items-center shrink-0"><Truck size={17} /></span>
+            <div className="text-sm">
+              <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Entrega</p>
+              <p className="font-bold text-brand-blue">⏰ Hora acordada: {hora}</p>
+              <p className="text-slate-600 flex items-start gap-1"><MapPin size={14} className="mt-0.5 shrink-0" /> {pointLabel(t.deliveryPoint)}</p>
+            </div>
+          </div>
+        )}
+        <p className="text-xs text-slate-500 flex gap-1.5"><Hourglass size={13} className="mt-0.5 shrink-0" /> {DELAY_NOTICE}</p>
       </div>
 
       <div className="card divide-y divide-slate-100">
@@ -251,7 +252,7 @@ export default function Tracking({ initialQuery = '', onBack }: { initialQuery?:
               <button className="card w-full p-3.5 text-left flex items-center justify-between gap-2 hover:border-brand-cyan" onClick={() => setSelected(r.id)}>
                 <span>
                   <span className="block text-[11px] font-bold text-brand-blue">{r.id}</span>
-                  <span className="block font-bold text-brand-navy">{r.pairs.length} par{r.pairs.length > 1 ? 'es' : ''} · entrega {formatLong(r.deliveryDate)}</span>
+                  <span className="block font-bold text-brand-navy">{r.pairs.length} par{r.pairs.length > 1 ? 'es' : ''} · recepción {formatLong(r.receptionDate)}</span>
                 </span>
                 <span className="chip shrink-0" style={{ background: STATUS_COLOR[r.status].bg, color: STATUS_COLOR[r.status].fg }}>{STATUS_SHORT[r.status]}</span>
               </button>

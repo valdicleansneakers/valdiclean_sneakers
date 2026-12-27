@@ -5,6 +5,7 @@ import PriceBreakdown from './PriceBreakdown';
 import { formatCLP, formatLong, formatPhone } from '../lib/format';
 import { calculateOrderPricing } from '../lib/pricing';
 import { cycleFor } from '../lib/schedule';
+import { DelayNotice } from './CalendarStep';
 import { useAppState } from '../lib/store';
 
 interface Props {
@@ -21,16 +22,10 @@ interface Props {
 const Missing = ({ children }: { children: string }) => <span className="italic text-slate-400">{children}</span>;
 
 /** Vista previa de toda la reserva; tolera datos incompletos */
-export default function SummaryStep({ cart, date, receptionSlot, deliverySlot, receptionPoint, deliveryPoint, name, phone, phoneOk, instagram, customer, redeemLoyalty, notes }: Props) {
+export default function SummaryStep({ cart, date, receptionSlot, receptionPoint, name, phone, phoneOk, instagram, customer, redeemLoyalty, notes }: Props) {
   const { settings } = useAppState();
   const t = calculateOrderPricing(cart, redeemLoyalty, settings);
   const cy = date ? cycleFor(settings, date) : null;
-
-  const stages = [
-    { t: 'Recepción', s: 'Día anterior', d: cy?.reception, h: receptionSlot, p: receptionPoint, needsExtra: true },
-    { t: 'Limpieza', s: 'En taller', d: cy?.cleaning, h: 'En taller', p: '', needsExtra: false },
-    { t: 'Entrega', s: 'Día siguiente', d: cy?.delivery, h: deliverySlot, p: deliveryPoint, needsExtra: true },
-  ];
 
   return (
     <div className="space-y-3">
@@ -52,22 +47,17 @@ export default function SummaryStep({ cart, date, receptionSlot, deliverySlot, r
         )}
       </div>
 
-      {/* Ciclo */}
+      {/* Recepción (la fecha elegida) */}
       <div className="card p-3.5 space-y-2.5">
-        {stages.map((x) => (
-          <div key={x.t} className="flex gap-3">
-            <span className="text-[10px] font-black uppercase text-brand-blue w-16 flex-shrink-0 pt-0.5">{x.t}<br /><span className="text-slate-400">{x.s}</span></span>
-            <div className="min-w-0 text-sm">
-              <p className="font-bold text-brand-navy flex items-center gap-1"><CalendarDays size={13} />{x.d ? formatLong(x.d) : <Missing>Sin fecha</Missing>}</p>
-              {x.needsExtra ? (
-                <>
-                  <p className="text-slate-600 flex items-center gap-1"><Clock size={13} />{x.h || <Missing>Sin horario</Missing>}</p>
-                  <p className="text-slate-600 flex items-start gap-1"><MapPin size={13} className="mt-0.5 flex-shrink-0" />{x.p || <Missing>Sin punto de encuentro</Missing>}</p>
-                </>
-              ) : <p className="text-slate-600 flex items-center gap-1"><Clock size={13} />{x.h}</p>}
-            </div>
+        <div className="flex gap-3">
+          <span className="text-[10px] font-black uppercase text-brand-blue w-16 flex-shrink-0 pt-0.5">Recepción</span>
+          <div className="min-w-0 text-sm">
+            <p className="font-bold text-brand-navy flex items-center gap-1"><CalendarDays size={13} />{cy ? formatLong(cy.reception) : <Missing>Sin fecha</Missing>}</p>
+            <p className="text-slate-600 flex items-center gap-1"><Clock size={13} />{receptionSlot || <Missing>Sin horario</Missing>}</p>
+            <p className="text-slate-600 flex items-start gap-1"><MapPin size={13} className="mt-0.5 flex-shrink-0" />{receptionPoint || <Missing>Sin punto de encuentro</Missing>}</p>
           </div>
-        ))}
+        </div>
+        <DelayNotice />
       </div>
 
       {/* Pares */}

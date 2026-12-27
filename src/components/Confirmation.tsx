@@ -2,7 +2,7 @@ import { CheckCircle2, Plus } from 'lucide-react';
 import ShareActions from './ShareActions';
 import type { Order } from '../types';
 import { formatCLP, formatLong } from '../lib/format';
-import { pointLabel } from '../lib/catalog';
+import { DELAY_NOTICE, pointLabel } from '../lib/catalog';
 import { useAppState } from '../lib/store';
 import { whatsappLink, whatsappSummary } from '../lib/whatsapp';
 import LoyaltyCard from './LoyaltyCard';
@@ -23,8 +23,7 @@ export default function Confirmation({ order, onNew, onTrack }: { order: Order; 
         <p className="text-sm text-slate-500 mt-1">{order.customerName}{order.instagram ? ` · ${order.instagram}` : ''}</p>
         <div className="mt-4 text-sm text-left bg-brand-bg rounded-xl p-3 space-y-1">
           <p>📥 <b>Recepción:</b> {formatLong(order.receptionDate)}, {order.receptionSlot}<br /><span className="text-slate-500">📍 {pointLabel(order.receptionPoint)}</span></p>
-          <p>🧼 <b>Limpieza:</b> {formatLong(order.cleaningDate)}</p>
-          <p>📦 <b>Entrega:</b> {formatLong(order.deliveryDate)}, {order.deliverySlot}<br /><span className="text-slate-500">📍 {pointLabel(order.deliveryPoint)}</span></p>
+          <p className="text-slate-600">⏱️ {DELAY_NOTICE}</p>
           <p className="pt-1 text-base">💰 <b>Total:</b> <span className="font-black text-brand-navy">{formatCLP(order.total)}</span>{order.discount > 0 && <span className="chip bg-brand-amber text-brand-navy ml-2">5º pedido gratis</span>}{order.packDiscount > 0 && <span className="chip bg-brand-cyan text-white ml-2">-15% pack</span>}</p>
         </div>
       </div>

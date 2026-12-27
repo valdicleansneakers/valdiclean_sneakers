@@ -9,12 +9,12 @@ export default function HowToBook({ onStart }: { dailyCapacity?: number; onStart
   const steps: { icon: typeof ShoppingBag; title: string; body: ReactNode }[] = [
     {
       icon: ShoppingBag, title: 'Elige tu servicio',
-      body: <>En el <b>Bloque 1</b> suma pares con <b>+</b>, o toca <b>“Quiero este servicio”</b> en Últimos resultados. Pack {PACK_MIN_PAIRS}+ pares = <b>{Math.round(PACK_RATE * 100)}% OFF</b>. Los cupos de cada día los ves en Fecha y Horarios.</>,
+      body: <>En <b>Agenda tu limpieza</b> elige el material y suma pares, o toca <b>“Quiero este servicio”</b> en Últimos resultados. Pack {PACK_MIN_PAIRS}+ pares = <b>{Math.round(PACK_RATE * 100)}% OFF</b>. Los cupos de cada día los ves en Fecha y horarios.</>,
     },
     { icon: ReceiptText, title: 'Revisa tu total', body: <>Míralo en la barra de abajo y toca <b>“Ver resumen →”</b>.</> },
     {
       icon: FileCheck2, title: 'Agenda y guarda tu comprobante',
-      body: <>Completa tus datos, fecha y cupo, y confirma. Guarda tu <b>comprobante PDF</b>: su código QR te sirve para seguir tu pedido.</>,
+      body: <>Elige el día en que nos entregas tus zapatillas, completa tus datos y confirma. Demora estimada: 2 a 3 días después de la recepción. Guarda tu <b>comprobante PDF</b>: su código QR te sirve para seguir tu pedido.</>,
     },
     { icon: HandCoins, title: 'Pagas al retirar', body: <>Por transferencia o en efectivo. La web <b>no hace cobros automáticos</b>.</> },
   ];

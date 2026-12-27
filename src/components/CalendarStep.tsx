@@ -1,8 +1,8 @@
-import { Check, ChevronLeft, ChevronRight, Clock, MapPin, PackageCheck, Sparkles, Truck } from 'lucide-react';
-import { MEETING_POINTS } from '../lib/catalog';
+import { Check, ChevronLeft, ChevronRight, Clock, Hourglass, MapPin } from 'lucide-react';
+import { DELAY_NOTICE, MEETING_POINTS } from '../lib/catalog';
 import { useEffect, useMemo, useState } from 'react';
 import { useAppState } from '../lib/store';
-import { blocksFor, cycleFor, dayAvailability, effectiveDay, freeOn, type BlockInfo } from '../lib/schedule';
+import { blocksFor, cycleFor, dayAvailability, effectiveDay, freeOn, isOpenDate, nextOpenDay, type BlockInfo, type DayAvailability } from '../lib/schedule';
 import { addDays, formatLong, monthTitle, toKey, todayKey } from '../lib/format';
 
 const WEEK = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -45,15 +45,25 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
   const delDay = cycle ? effectiveDay(state.settings, cycle.delivery) : null;
   const closedNames = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'].filter((_, i) => !weekly[i].open);
 
-  // al elegir fecha: punto sugerido de ese día y se limpian horarios que ya no existen o se llenaron
+  // al elegir fecha: punto sugerido y se limpian horarios que ya no existen o se llenaron.
+  // La entrega no la elige el cliente: se deja el mismo punto y el primer tramo disponible
+  // (el servidor lo exige); el día y la hora exacta de entrega se coordinan por WhatsApp.
   useEffect(() => {
     if (!cycle) return;
     if (!receptionPoint && recDay?.defaultPoint) setReceptionPoint(recDay.defaultPoint);
-    if (!deliveryPoint && delDay?.defaultPoint) setDeliveryPoint(delDay.defaultPoint);
     if (receptionSlot && !recBlocks.some((b) => b.label === receptionSlot && b.fits)) setReceptionSlot('');
-    if (deliverySlot && !delBlocks.some((b) => b.label === deliverySlot && b.fits)) setDeliverySlot('');
+    const autoPoint = receptionPoint || recDay?.defaultPoint || delDay?.defaultPoint || '';
+    if (autoPoint && deliveryPoint !== autoPoint) setDeliveryPoint(autoPoint);
+    if (!delBlocks.some((b) => b.label === deliverySlot && b.fits)) setDeliverySlot(delBlocks.find((b) => b.fits)?.label ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, JSON.stringify(recBlocks.map((b) => [b.label, b.fits])), JSON.stringify(delBlocks.map((b) => [b.label, b.fits]))]);
+  }, [date, receptionPoint, JSON.stringify(recBlocks.map((b) => [b.label, b.fits])), JSON.stringify(delBlocks.map((b) => [b.label, b.fits]))]);
+
+  /** El calendario muestra días de RECEPCIÓN: el día de taller es el siguiente día hábil (interno, no se muestra) */
+  const cleaningFor = (recKey: string) => (isOpenDate(state.settings, recKey) ? nextOpenDay(state.settings, recKey) : null);
+  const availabilityFor = (recKey: string): DayAvailability => {
+    const t = cleaningFor(recKey);
+    return t && cycleFor(state.settings, t).reception === recKey ? dayAvailability(state, t, need) : 'closed';
+  };
 
   return (
     <div className="space-y-4 animate-fade-up">
@@ -61,7 +71,7 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
         {pairs > 0
           ? <>Necesitas <b className="text-brand-navy">{pairs} cupo{pairs > 1 ? 's' : ''}</b>. </>
           : <>Revisa libremente los días con cupos (máx. {dailyCapacity} pares por día). </>}
-        Nos entregas tus zapatillas el día anterior a la limpieza y las retiras al día siguiente.
+        Elige el <b className="text-brand-navy">día en que nos entregas tus zapatillas</b>.
       </p>
 
       <div className="card p-3 sm:p-4">
@@ -79,11 +89,11 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
           {cells.map((d) => {
             const k = toKey(d);
             const inMonth = d.getMonth() === month.getMonth();
-            const av = dayAvailability(state, k, need);
-            const free = freeOn(state, k);
-            const selectable = av === 'available' && inMonth;
-            const sel = k === date;
-            const isCycle = cycle && (k === cycle.reception || k === cycle.delivery) && !sel;
+            const t = cleaningFor(k);
+            const av = availabilityFor(k);
+            const free = t ? freeOn(state, t) : 0;
+            const selectable = av === 'available' && inMonth && !!t;
+            const sel = !!cycle && k === cycle.reception;
             let tone = 'text-slate-300';
             let badge = '';
             if (inMonth && av === 'available') { tone = 'text-brand-navy hover:bg-brand-blue/10'; badge = `${free}/${dailyCapacity}`; }
@@ -92,10 +102,9 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
             if (inMonth && av === 'closed') { tone = 'text-slate-300'; badge = ''; }
             if (inMonth && av === 'noslots') { tone = 'text-slate-400 bg-slate-50'; badge = 'Sin hora'; }
             return (
-              <button key={k} disabled={!selectable} onClick={() => setDate(k)}
+              <button key={k} disabled={!selectable} onClick={() => t && setDate(t)}
                 className={`relative h-14 rounded-xl flex flex-col items-center justify-center transition
                   ${sel ? 'bg-brand-blue text-white shadow-md scale-105' : tone}
-                  ${isCycle ? 'ring-2 ring-brand-cyan ring-inset' : ''}
                   ${k === today && !sel ? 'font-black underline decoration-brand-cyan decoration-2 underline-offset-4' : ''}`}>
                 <span className={`text-sm ${inMonth ? 'font-bold' : 'opacity-40'}`}>{d.getDate()}</span>
                 {inMonth && badge && (
@@ -115,50 +124,39 @@ export default function CalendarStep({ pairs, date, setDate, receptionSlot, setR
 
       {cycle && (
         <div className="space-y-3 animate-fade-up">
-          <div className="card p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Tu ciclo de 3 días</p>
-            <ol className="relative border-l-2 border-dashed border-brand-cyan/50 ml-3 space-y-4">
-              {[
-                { icon: PackageCheck, tag: 'Día anterior · Recepción', d: cycle.reception, txt: 'Nos entregas tus zapatillas', c: 'bg-brand-blue' },
-                { icon: Sparkles, tag: 'Día de limpieza · En taller', d: cycle.cleaning, txt: `${pairs > 0 ? `Trabajamos tus ${pairs} par${pairs > 1 ? 'es' : ''}` : 'Trabajamos tus zapatillas'} (${freeOn(state, cycle.cleaning)}/${dailyCapacity} cupos libres)`, c: 'bg-brand-cyan' },
-                { icon: Truck, tag: 'Día siguiente · Entrega', d: cycle.delivery, txt: 'Retiras tus zapatillas listas', c: 'bg-brand-navy' },
-              ].map(({ icon: I, tag, d, txt, c }) => (
-                <li key={tag} className="ml-5">
-                  <span className={`absolute -left-[13px] w-6 h-6 rounded-full ${c} grid place-items-center ring-4 ring-white`}><I size={13} className="text-white" /></span>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-brand-blue">{tag}</p>
-                  <p className="font-bold text-brand-navy">{formatLong(d)}</p>
-                  <p className="text-sm text-slate-500">{txt}</p>
-                  {effectiveDay(state.settings, d).overrideNote && <p className="text-[11px] font-semibold text-[#8a6200]">📌 {effectiveDay(state.settings, d).overrideNote}</p>}
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <SlotPicker kind="Recepción" tag="día anterior" date={formatLong(cycle.reception)} blocks={recBlocks} unit={blockCapacityUnit} value={receptionSlot} onChange={setReceptionSlot}
+          <SlotPicker kind="Recepción" date={formatLong(cycle.reception)} note={effectiveDay(state.settings, cycle.reception).overrideNote}
+            blocks={recBlocks} unit={blockCapacityUnit} value={receptionSlot} onChange={setReceptionSlot}
             point={receptionPoint} onPoint={setReceptionPoint} pointQuestion="¿Dónde nos entregas tus zapatillas?" />
-          <SlotPicker kind="Entrega" tag="día siguiente" date={formatLong(cycle.delivery)} blocks={delBlocks} unit={blockCapacityUnit} value={deliverySlot} onChange={setDeliverySlot}
-            point={deliveryPoint} onPoint={setDeliveryPoint} pointQuestion="¿Dónde retiras tus zapatillas listas?"
-            sameAs={receptionPoint && receptionPoint !== deliveryPoint ? receptionPoint : undefined} />
+          <DelayNotice />
         </div>
       )}
     </div>
   );
 }
 
-interface SlotProps {
-  kind: string; tag: string; date: string;
-  blocks: BlockInfo[]; unit: 'pares' | 'ordenes'; value: string; onChange: (s: string) => void;
-  point: string; onPoint: (p: string) => void; pointQuestion: string;
-  /** atajo "Igual que recepción" */
-  sameAs?: string;
+/** Aviso breve de demora: 2 a 3 días después de la recepción + WhatsApp + Sigue tu pedido */
+export function DelayNotice({ className = '' }: { className?: string }) {
+  return (
+    <div className={`rounded-xl border border-brand-cyan/40 bg-brand-cyan/10 p-3 flex gap-2.5 text-sm text-brand-navy ${className}`}>
+      <Hourglass size={18} className="text-brand-blue flex-shrink-0 mt-0.5" />
+      <p>{DELAY_NOTICE}</p>
+    </div>
+  );
 }
 
-function SlotPicker({ kind, tag, date, blocks, unit, value, onChange, point, onPoint, pointQuestion, sameAs }: SlotProps) {
+interface SlotProps {
+  kind: string; date: string; note?: string;
+  blocks: BlockInfo[]; unit: 'pares' | 'ordenes'; value: string; onChange: (s: string) => void;
+  point: string; onPoint: (p: string) => void; pointQuestion: string;
+}
+
+function SlotPicker({ kind, date, note, blocks, unit, value, onChange, point, onPoint, pointQuestion }: SlotProps) {
   return (
     <div className="card p-4 space-y-4">
       <div>
-        <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">{kind} · {tag}</p>
+        <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Día de {kind.toLowerCase()}</p>
         <p className="font-bold text-brand-navy">{date}</p>
+        {note && <p className="text-[11px] font-semibold text-[#8a6200]">📌 {note}</p>}
       </div>
 
       <div>
@@ -179,9 +177,6 @@ function SlotPicker({ kind, tag, date, blocks, unit, value, onChange, point, onP
             );
           })}
         </div>
-        {sameAs && (
-          <button type="button" onClick={() => onPoint(sameAs)} className="mt-2 text-xs font-semibold text-brand-blue">Usar el mismo punto de recepción</button>
-        )}
       </div>
 
       <div>
@@ -198,9 +193,9 @@ function SlotPicker({ kind, tag, date, blocks, unit, value, onChange, point, onP
               )}
             </button>
           ))}
-          {blocks.length === 0 && <p className="col-span-2 text-sm text-slate-400">Sin bloques disponibles ese día.</p>}
+          {blocks.length === 0 && <p className="col-span-2 text-sm text-slate-400">Sin horarios disponibles ese día.</p>}
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">Bloque tentativo; te confirmamos por WhatsApp.</p>
+        <p className="text-[11px] text-slate-400 mt-2">Horario tentativo; te confirmamos por WhatsApp.</p>
       </div>
     </div>
   );

@@ -92,8 +92,8 @@ export default function CustomerStep({ name, setName, phone, setPhone, instagram
                     <span className="font-bold text-brand-navy flex items-center gap-1.5"><Gift size={16} className="text-brand-amber" /> Canjear mi limpieza GRATIS (5º pedido)</span>
                     <span className="text-xs text-slate-500 block">
                       {freePair
-                        ? <>Se descuenta el servicio base de menor valor: <b className="text-brand-navy">Par {freeIdx + 1} · {SERVICES[freePair.service].name} (−{formatCLP(SERVICES[freePair.service].price)})</b>. </>
-                        : 'Agrega pares en el bloque 1 para canjearla. '}
+                        ? <>Tu par gratis: <b className="text-brand-navy">Par {freeIdx + 1} · {SERVICES[freePair.service].name} (−{formatCLP(SERVICES[freePair.service].price)})</b>. </>
+                        : 'Agrega pares en Agenda tu limpieza para canjearla. '}
                       {loyaltyCoversExtras ? 'Los extras de ese par también quedan cubiertos.' : 'Los extras se cobran normalmente.'}
                     </span>
                   </span>
