@@ -11,21 +11,23 @@ import { useAppState } from '../lib/store';
 import { PackBadge } from './ui';
 
 /** Stepper compacto [-] n [+] */
-export function Stepper({ value, onDec, onInc, incDisabled, label, tone = 'blue' }: {
-  value: number; onDec: () => void; onInc: () => void; incDisabled?: boolean; label: string; tone?: 'blue' | 'amber';
+export function Stepper({ value, onDec, onInc, incDisabled, label, tone = 'blue', size = 'md' }: {
+  value: number; onDec: () => void; onInc: () => void; incDisabled?: boolean; label: string; tone?: 'blue' | 'amber'; size?: 'md' | 'lg';
 }) {
+  const btn = size === 'lg' ? 'w-11 h-11' : 'w-9 h-9';
+  const ico = size === 'lg' ? 18 : 16;
   const active = value > 0;
   const ring = tone === 'amber' ? 'border-brand-amber' : 'border-brand-blue';
   return (
     <div className={`inline-flex items-center rounded-full border-2 bg-white transition ${active ? ring : 'border-slate-200'}`} role="group" aria-label={label}>
       <button type="button" onClick={onDec} disabled={value === 0} aria-label={`Restar ${label}`}
-        className="w-9 h-9 grid place-items-center rounded-full text-brand-navy disabled:text-slate-300 active:bg-slate-100">
-        <Minus size={16} strokeWidth={2.5} />
+        className={`${btn} grid place-items-center rounded-full text-brand-navy disabled:text-slate-300 active:bg-slate-100`}>
+        <Minus size={ico} strokeWidth={2.5} />
       </button>
-      <span className={`w-6 text-center font-black tabular-nums ${active ? 'text-brand-navy' : 'text-slate-400'}`} aria-live="polite">{value}</span>
+      <span className={`${size === 'lg' ? 'w-8 text-lg' : 'w-6'} text-center font-black tabular-nums ${active ? 'text-brand-navy' : 'text-slate-400'}`} aria-live="polite">{value}</span>
       <button type="button" onClick={onInc} disabled={incDisabled} aria-label={`Sumar ${label}`}
-        className={`w-9 h-9 grid place-items-center rounded-full text-white disabled:bg-slate-200 disabled:text-slate-400 active:scale-90 transition ${tone === 'amber' ? 'bg-brand-amber !text-brand-navy disabled:!text-slate-400' : 'bg-brand-blue'}`}>
-        <Plus size={16} strokeWidth={2.5} />
+        className={`${btn} grid place-items-center rounded-full text-white disabled:bg-slate-200 disabled:text-slate-400 active:scale-90 transition ${tone === 'amber' ? 'bg-brand-amber !text-brand-navy disabled:!text-slate-400' : 'bg-brand-blue'}`}>
+        <Plus size={ico} strokeWidth={2.5} />
       </button>
     </div>
   );
@@ -94,7 +96,6 @@ export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, re
   const t = calculateOrderPricing(cart, redeemLoyalty, settings);
   const [sel, setSel] = useState<ServiceId | null>(null);
   const [draft, setDraft] = useState<ExtraId[]>([]);
-  const [added, setAdded] = useState(0);
   const [showDetail, setShowDetail] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const indexOf = (id: string) => cart.findIndex((p) => p.id === id) + 1;
@@ -103,10 +104,16 @@ export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, re
     setSel(id); setDraft([]);
     setTimeout(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
   };
-  const addPair = () => {
+  /* cantidad de pares del material elegido con la combinación de extras marcada ahora */
+  const draftKey = sel ? `${sel}|${[...draft].sort().join(',')}` : '';
+  const draftCount = sel ? cart.filter((p) => sig(p) === draftKey).length : 0;
+  const incDraft = () => {
     if (!sel || atMax) return;
     setCart([...cart, { id: uid(), service: sel, extras: [...draft], note: '' }]);
-    setDraft([]); setAdded((n) => n + 1);
+  };
+  const decDraft = () => {
+    const last = [...cart].reverse().find((p) => sig(p) === draftKey);
+    if (last) setCart(cart.filter((p) => p.id !== last.id));
   };
   /* grupos iguales (mismo material + mismos extras) para sumar/quitar rápido */
   const groups = useMemo(() => {
@@ -176,10 +183,21 @@ export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, re
             </div>
           </div>
 
-          <button type="button" className="btn-primary w-full" onClick={addPair} disabled={atMax}>
-            <Plus size={18} strokeWidth={2.5} /> Agregar par · {formatCLP(draftPrice)}
-          </button>
-          {added > 0 && !atMax && <p className="text-[11px] text-center text-emerald-700 font-semibold" role="status">✓ Par agregado. Puedes sumar otro de este u otro material.</p>}
+          {/* cantidad inline: [-] n [+] con total de esta combinación */}
+          <div className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-3.5 py-2.5 transition ${draftCount > 0 ? 'border-brand-blue bg-brand-blue/5' : 'border-dashed border-slate-300 bg-white'}`}>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500">Total</p>
+              <p className={`text-xl font-black tabular-nums leading-tight ${draftCount > 0 ? 'text-brand-navy' : 'text-slate-400'}`} aria-live="polite">
+                {formatCLP(draftPrice * draftCount)}
+              </p>
+              <p className="text-[11px] font-semibold text-slate-500">
+                {draftCount > 0 ? `${draftCount} ${draftCount === 1 ? 'par' : 'pares'} × ${formatCLP(draftPrice)}` : `${formatCLP(draftPrice)} por par · toca + para agregar`}
+              </p>
+            </div>
+            <Stepper size="lg" label={`pares de ${m.label}${draft.length ? ' con extras' : ''}`} value={draftCount} onDec={decDraft} onInc={incDraft} incDisabled={atMax} />
+          </div>
+          {draftCount > 0 && !atMax && <p className="text-[11px] text-center text-emerald-700 font-semibold" role="status">✓ En tu pedido. Cambia los extras o elige otro material para sumar pares distintos.</p>}
+          {cart.length >= 3 && <p className="text-[11px] text-center text-slate-500">El 15% OFF por pack se aplica en el total del pedido.</p>}
         </div>
       )}
 
