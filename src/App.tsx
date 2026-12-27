@@ -6,6 +6,7 @@ import InstallPrompt from './components/InstallPrompt';
 import { BrandLockup } from './components/Brand';
 import Tracking from './components/Tracking';
 import ChatZapatin from './components/ChatZapatin';
+import Splash from './components/Splash';
 import { useAppState } from './lib/store';
 
 /** Prueba social de la cabecera (edítala aquí si cambia la cifra) */
@@ -117,6 +118,7 @@ export default function App() {
         )}
       </main>
       <InstallPrompt forceOpen={installOpen} onClose={() => setInstallOpen(false)} />
+      <Splash />
       {!admin && (
         <ChatZapatin
           onTrack={(code) => {
