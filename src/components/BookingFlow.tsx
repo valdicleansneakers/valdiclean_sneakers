@@ -105,16 +105,15 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   useEffect(() => { if (done) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [done]);
 
   const scrollTo = (id: BlockId) => setTimeout(() => refs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  /** Móvil: acordeón exclusivo (una sección abierta a la vez; tocar la abierta la cierra). PC: como antes. */
+  /** Acordeón exclusivo en móvil y PC: una sección abierta a la vez; tocar la abierta la cierra. */
   const toggle = (id: BlockId) => {
-    if (desktop) { setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }); return; }
     const opening = !open.has(id);
     setOpen(opening ? new Set<BlockId>([id]) : new Set<BlockId>());
     if (opening) scrollTo(id); // al cerrarse la de arriba, el encabezado se desplaza: lo dejamos a la vista
   };
   /** Abre (sin cerrar) un bloque y lo lleva a la vista */
   const openBlock = (id: BlockId) => {
-    setOpen((s) => (desktop ? new Set(s).add(id) : new Set<BlockId>([id])));
+    setOpen(new Set<BlockId>([id]));
     scrollTo(id);
   };
 
@@ -226,7 +225,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
 
   const intro = (
     <div className="mb-3 space-y-2" id="haz-tu-pedido">
-      <p className="text-sm text-slate-500 pr-9 lg:pr-0">{desktop ? 'Completa las secciones en el orden que quieras. Toca una sección para desplegarla o cerrarla.' : 'Se abre una sección a la vez: al tocar otra, la anterior se cierra sola. Puedes completarlas en el orden que quieras.'}</p>
+      <p className="text-sm text-slate-500 pr-9 lg:pr-0">Se abre una sección a la vez: al tocar otra, la anterior se cierra sola. Puedes completarlas en el orden que quieras.</p>
       <HowToBook dailyCapacity={dailyCapacity} onStart={() => openBlock(1)} />
     </div>
   );
