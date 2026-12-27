@@ -216,3 +216,9 @@ Video en `public/splash-valdiclean.mp4` (H.264 720×1280, 30 fps, sin audio, ≈
 (`sessionStorage: vc_splash_seen`), se omite con "reducir movimiento", tiene botón "Saltar" y, si el video
 no existe, falla o el navegador lo bloquea, la app entra igual (tope de seguridad de ~3,5 s tras empezar).
 Mientras carga se ve `public/splash-poster.jpg` (primer cuadro del video) como imagen fija.
+
+## Fotos de referencia por material
+
+El bloque "Zapatillas y Precios" muestra una foto por material desde `public/materials/`:
+`cuero.jpg` (Cuero / Sintético), `malla.jpg` (Malla / Tela) y `gamuza.jpg` (Gamuza / Nobuck).
+Formato recomendado: JPG horizontal 16:9 (ej. 1200×675, < 200 KB). Si falta una, se muestra un ícono limpio.
