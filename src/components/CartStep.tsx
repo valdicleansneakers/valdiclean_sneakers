@@ -1,10 +1,12 @@
-import { AlertTriangle, Check, Minus, Plus, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Droplets, Footprints, Gem, Minus, Plus, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import type { CartPair, ExtraId, ServiceId } from '../types';
-import { EXTRA_IDS, EXTRAS, SERVICE_IDS, SERVICES } from '../lib/catalog';
+import { EXTRA_IDS, EXTRAS, SERVICES } from '../lib/catalog';
 import { formatCLP, formatLong, uid } from '../lib/format';
 import { calculateOrderPricing, pairPrice } from '../lib/pricing';
 import { PACK_MIN_PAIRS, PACK_RATE } from '../lib/catalog';
 import PriceBreakdown from './PriceBreakdown';
+import { EXTRA_SHORT } from '../lib/stats';
 import { useAppState } from '../lib/store';
 import { PackBadge } from './ui';
 
@@ -42,50 +44,131 @@ interface Props {
   redeemLoyalty?: boolean;
 }
 
+/* ---------- material → servicio ---------- */
+const MATERIALS: { id: ServiceId; label: string; icon: typeof Footprints; img: string; process: string }[] = [
+  { id: 'estandar', label: 'Cuero / Sintético', icon: Footprints, img: 'materials/cuero.jpg',
+    process: 'Limpieza profunda de suela, exterior, interior, plantillas y cordones.' },
+  { id: 'malla', label: 'Malla / Tela', icon: Droplets, img: 'materials/malla.jpg',
+    process: 'Remojo intensivo controlado y secado lento para proteger el tejido y la estructura de la malla.' },
+  { id: 'especializada', label: 'Gamuza / Nobuck', icon: Gem, img: 'materials/gamuza.jpg',
+    process: 'Tratamiento especializado para gamuza/nobuck con cepillado de fibra y secado controlado.' },
+];
+const matOf = (id: ServiceId) => MATERIALS.find((m) => m.id === id)!;
+const extraShort = (e: ExtraId) => EXTRA_SHORT[e] ?? EXTRAS[e].name.split(' / ')[0];
+const sig = (p: CartPair) => `${p.service}|${[...p.extras].sort().join(',')}`;
+
+/** Foto de referencia del material, con respaldo limpio si aún no se sube a public/materials/ */
+function MaterialPhoto({ m }: { m: (typeof MATERIALS)[number] }) {
+  const [failed, setFailed] = useState(false);
+  const Icon = m.icon;
+  if (failed) {
+    return (
+      <div className="aspect-[16/9] rounded-xl bg-gradient-to-br from-brand-bg to-brand-cyan/15 border border-brand-cyan/20 grid place-items-center text-center">
+        <div className="text-brand-blue"><Icon size={34} className="mx-auto" /><p className="text-xs font-semibold text-slate-500 mt-1">{m.label}</p></div>
+      </div>
+    );
+  }
+  return (
+    <img src={`${import.meta.env.BASE_URL}${m.img}`} alt={`Zapatilla de ${m.label.toLowerCase()} de referencia`} loading="lazy" decoding="async"
+      onError={() => setFailed(true)} className="w-full aspect-[16/9] object-cover rounded-xl bg-brand-bg" />
+  );
+}
+
 export default function CartStep({ cart, setCart, maxPairs, dailyCapacity, date, onOpenDate, redeemLoyalty = false }: Props) {
   const atMax = cart.length >= maxPairs;
   const { settings } = useAppState();
   const t = calculateOrderPricing(cart, redeemLoyalty, settings);
+  const [sel, setSel] = useState<ServiceId | null>(null);
+  const [draft, setDraft] = useState<ExtraId[]>([]);
+  const [added, setAdded] = useState(0);
+  const [showDetail, setShowDetail] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   const indexOf = (id: string) => cart.findIndex((p) => p.id === id) + 1;
 
-  /* ---- servicios base ---- */
-  const countService = (s: ServiceId) => cart.filter((p) => p.service === s).length;
-  const addService = (s: ServiceId) => { if (!atMax) setCart([...cart, { id: uid(), service: s, extras: [], note: '' }]); };
-  const removeService = (s: ServiceId) => {
-    const last = [...cart].reverse().find((p) => p.service === s);
-    if (last) setCart(cart.filter((p) => p.id !== last.id));
+  const choose = (id: ServiceId) => {
+    setSel(id); setDraft([]);
+    setTimeout(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
   };
-
-  /* ---- extras (cuántos pares lo llevan) ---- */
-  const countExtra = (e: ExtraId) => cart.filter((p) => p.extras.includes(e)).length;
-  const addExtra = (e: ExtraId) => {
-    const target = cart.find((p) => !p.extras.includes(e));
-    if (target) setCart(cart.map((p) => (p.id === target.id ? { ...p, extras: [...p.extras, e] } : p)));
+  const addPair = () => {
+    if (!sel || atMax) return;
+    setCart([...cart, { id: uid(), service: sel, extras: [...draft], note: '' }]);
+    setDraft([]); setAdded((n) => n + 1);
   };
-  const removeExtra = (e: ExtraId) => {
-    const target = [...cart].reverse().find((p) => p.extras.includes(e));
-    if (target) setCart(cart.map((p) => (p.id === target.id ? { ...p, extras: p.extras.filter((x) => x !== e) } : p)));
-  };
+  /* grupos iguales (mismo material + mismos extras) para sumar/quitar rápido */
+  const groups = useMemo(() => {
+    const m = new Map<string, CartPair[]>();
+    for (const p of cart) { const k = sig(p); m.set(k, [...(m.get(k) ?? []), p]); }
+    return [...m.values()];
+  }, [cart]);
+  const incGroup = (g: CartPair[]) => { if (!atMax) setCart([...cart, { ...g[0], id: uid(), note: '' }]); };
+  const decGroup = (g: CartPair[]) => setCart(cart.filter((p) => p.id !== g[g.length - 1].id));
   const toggleExtra = (pairId: string, e: ExtraId) =>
     setCart(cart.map((p) => (p.id === pairId ? { ...p, extras: p.extras.includes(e) ? p.extras.filter((x) => x !== e) : [...p.extras, e] } : p)));
   const setNote = (pairId: string, note: string) => setCart(cart.map((p) => (p.id === pairId ? { ...p, note } : p)));
+  const m = sel ? matOf(sel) : null;
+  const draftPrice = sel ? SERVICES[sel].price + draft.reduce((s, e) => s + EXTRAS[e].price, 0) : 0;
 
   return (
     <div className="space-y-4 animate-fade-up">
       <div>
-        <p className="text-sm text-slate-500">Suma pares con <b className="text-brand-navy">+</b> en cada servicio y ajusta sus extras. Máximo {dailyCapacity} pares por día de limpieza.</p>
+        <h3 className="font-extrabold text-brand-navy text-[17px] leading-tight">¿De qué material son tus zapatillas?</h3>
+        <p className="text-xs text-slate-500 mt-0.5">Toca un material para ver el proceso, los extras y agregar tu par. Máximo {dailyCapacity} {dailyCapacity === 1 ? 'par' : 'pares'} por día de limpieza.</p>
       </div>
 
-      {/* Pack 3+ pares */}
-      <div className={`rounded-xl p-3 border ${t.packApplied ? 'bg-brand-cyan/10 border-brand-cyan/40' : 'bg-white border-slate-200'}`}>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          {cart.length > 0 ? <PackBadge pairs={cart.length} /> : <span className="chip bg-brand-cyan/15 text-brand-blue">Pack {PACK_MIN_PAIRS}+ pares = {PACK_RATE * 100}% OFF</span>}
-          {t.packApplied && <span className="text-sm font-black text-brand-blue">Ahorras {formatCLP(t.descuentoPack15)}</span>}
-        </div>
-        <p className="text-[11px] text-slate-500 mt-1.5">
-          Desde {PACK_MIN_PAIRS} pares (3, 4, 5…), {PACK_RATE * 100}% de descuento automático sobre tu subtotal (servicios + extras).
-        </p>
+      {/* 3 cuadritos */}
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Material de las zapatillas">
+        {MATERIALS.map((x) => {
+          const on = sel === x.id;
+          const n = cart.filter((p) => p.service === x.id).length;
+          const Icon = x.icon;
+          return (
+            <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => choose(x.id)}
+              aria-label={`${x.label}, ${formatCLP(SERVICES[x.id].price)}${n ? `, ${n} en tu pedido` : ''}`}
+              className={`relative rounded-2xl border-2 p-2.5 pt-3 text-center transition active:scale-95 ${on ? 'border-brand-blue bg-brand-blue/5 shadow-md' : 'border-slate-200 bg-white hover:border-brand-cyan/60'}`}>
+              {n > 0 && <span className="absolute -top-2 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-brand-blue text-white text-[11px] font-black grid place-items-center shadow">{n}</span>}
+              <span className={`mx-auto w-10 h-10 rounded-xl grid place-items-center ${on ? 'bg-brand-blue text-white' : 'bg-brand-cyan/15 text-brand-blue'}`}><Icon size={20} /></span>
+              <span className="block text-[12px] font-bold text-brand-navy leading-tight mt-1.5">{x.label}</span>
+              <span className="block text-[13px] font-black text-brand-blue mt-0.5">{formatCLP(SERVICES[x.id].price)}</span>
+            </button>
+          );
+        })}
       </div>
+
+      {/* panel único del material elegido */}
+      {m && sel && (
+        <div ref={panel} key={sel} className="card p-3.5 space-y-3 border-2 border-brand-blue/30 animate-fade-up scroll-mt-4">
+          <MaterialPhoto m={m} />
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-extrabold text-brand-navy leading-tight">{SERVICES[sel].name}</p>
+              <p className="text-xs font-semibold text-brand-cyan">{m.label}</p>
+            </div>
+            <span className="text-lg font-black text-brand-navy shrink-0">{formatCLP(SERVICES[sel].price)}</span>
+          </div>
+          <p className="text-sm text-slate-600 leading-snug">{m.process}</p>
+
+          <div>
+            <p className="text-xs font-bold text-brand-navy mb-1.5">Servicios extra para este par <span className="font-normal text-slate-500">(opcional)</span></p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {EXTRA_IDS.map((e) => {
+                const on = draft.includes(e);
+                return (
+                  <button key={e} type="button" aria-pressed={on} onClick={() => setDraft(on ? draft.filter((x) => x !== e) : [...draft, e])}
+                    className={`flex flex-col items-start gap-0.5 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition ${on ? 'bg-brand-amber/90 border-brand-amber text-brand-navy' : 'bg-white border-slate-200 text-slate-600'}`}>
+                    <span className="flex items-center gap-1 leading-tight">{on && <Check size={12} strokeWidth={3} className="shrink-0" />}{extraShort(e)}</span>
+                    <span className="font-bold text-brand-navy">+{formatCLP(EXTRAS[e].price)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <button type="button" className="btn-primary w-full" onClick={addPair} disabled={atMax}>
+            <Plus size={18} strokeWidth={2.5} /> Agregar par · {formatCLP(draftPrice)}
+          </button>
+          {added > 0 && !atMax && <p className="text-[11px] text-center text-emerald-700 font-semibold" role="status">✓ Par agregado. Puedes sumar otro de este u otro material.</p>}
+        </div>
+      )}
 
       {atMax && (
         <div className="flex gap-2 items-start rounded-xl border border-brand-amber/60 bg-brand-amber/10 p-3 text-sm text-[#7a5600] animate-fade-up" role="status">
@@ -99,87 +182,66 @@ export default function CartStep({ cart, setCart, maxPairs, dailyCapacity, date,
         </div>
       )}
 
-      {/* Servicios base */}
-      <div className="space-y-3">
-        {SERVICE_IDS.map((id) => {
-          const s = SERVICES[id];
-          const n = countService(id);
-          const pairs = cart.filter((p) => p.service === id);
-          return (
-            <div key={id} className={`card p-4 border-2 transition ${n > 0 ? 'border-brand-blue' : 'border-transparent'}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-bold text-brand-navy leading-tight">{s.name}</p>
-                  <p className="text-xs text-brand-cyan font-semibold">{s.short}</p>
-                </div>
-                <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                  <span className="font-extrabold text-brand-navy">{formatCLP(s.price)}</span>
-                  <Stepper label={s.name} value={n} onDec={() => removeService(id)} onInc={() => addService(id)} incDisabled={atMax} />
-                </div>
-              </div>
-              <p className="text-xs text-slate-500 mt-1.5">{s.detail}</p>
-
-              {pairs.length > 0 && (
-                <ul className="mt-3 space-y-2">
-                  {pairs.map((p) => (
-                    <li key={p.id} className="rounded-xl bg-brand-bg p-3 animate-fade-up">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-black uppercase tracking-wider text-brand-blue">Par {indexOf(p.id)}</p>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-black text-brand-navy">{formatCLP(pairPrice(p))}</span>
-                          <button onClick={() => setCart(cart.filter((x) => x.id !== p.id))} className="p-1 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50" aria-label={`Quitar par ${indexOf(p.id)}`}><X size={16} /></button>
-                        </div>
-                      </div>
-                      <input className="input py-2 mt-2 text-sm" placeholder='Referencia (opcional), ej. "Air Force 1 blancas"' maxLength={60}
-                        value={p.note} onChange={(e) => setNote(p.id, e.target.value)} />
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {EXTRA_IDS.map((e) => {
-                          const on = p.extras.includes(e);
-                          return (
-                            <button key={e} type="button" onClick={() => toggleExtra(p.id, e)} aria-pressed={on}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${on ? 'bg-brand-amber border-brand-amber text-brand-navy' : 'bg-white border-slate-200 text-slate-600'}`}>
-                              {on && <Check size={12} strokeWidth={3} />} {EXTRAS[e].name.split(' / ')[0]} +{formatCLP(EXTRAS[e].price)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Extras */}
-      <div>
-        <h3 className="font-extrabold text-brand-navy">Servicios extra</h3>
-        <p className="text-xs text-slate-500 mb-2">{cart.length === 0 ? 'Primero agrega al menos un par.' : `Cada + suma el extra al siguiente par que no lo tenga (máx. ${cart.length}).`}</p>
-        <div className="card divide-y divide-slate-100">
-          {EXTRA_IDS.map((e) => {
-            const x = EXTRAS[e];
-            const n = countExtra(e);
-            return (
-              <div key={e} className={`flex items-center justify-between gap-3 p-3.5 ${cart.length === 0 ? 'opacity-50' : ''}`}>
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm text-brand-navy">{x.name}</p>
-                  <p className="text-xs text-slate-500">{x.detail}</p>
-                  {n > 0 && <p className="text-[11px] font-semibold text-[#8a6200] mt-0.5">En {n} de {cart.length} par{cart.length !== 1 ? 'es' : ''}</p>}
-                </div>
-                <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                  <span className="text-sm font-bold text-brand-navy">+{formatCLP(x.price)}</span>
-                  <Stepper tone="amber" label={x.name} value={n} onDec={() => removeExtra(e)} onInc={() => addExtra(e)} incDisabled={n >= cart.length} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* pares agregados */}
       {cart.length > 0 && (
-        <div className="card p-4">
-          <p className="font-extrabold text-brand-navy mb-1.5">Tu carrito</p>
-          <PriceBreakdown p={t} compact />
+        <div className="card p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-extrabold text-brand-navy">Tu pedido · {cart.length} {cart.length === 1 ? 'par' : 'pares'}</p>
+            <PackBadge pairs={cart.length} />
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {groups.map((g) => {
+              const p = g[0];
+              return (
+                <li key={sig(p)} className="py-2 flex items-center gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-brand-navy leading-tight">{g.length}× {matOf(p.service).label}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{p.extras.length ? `+ ${p.extras.map(extraShort).join(', ')}` : 'Sin extras'} · {formatCLP(pairPrice(p))} c/u</p>
+                  </div>
+                  <Stepper label={`${matOf(p.service).label}${p.extras.length ? ' con extras' : ''}`} value={g.length} onDec={() => decGroup(g)} onInc={() => incGroup(g)} incDisabled={atMax} />
+                </li>
+              );
+            })}
+          </ul>
+          {!t.packApplied && cart.length < PACK_MIN_PAIRS && (
+            <p className="text-[11px] font-semibold text-[#8a6200] bg-brand-amber/10 rounded-lg px-2.5 py-1.5">
+              Agrega {PACK_MIN_PAIRS - cart.length} {PACK_MIN_PAIRS - cart.length === 1 ? 'par' : 'pares'} más y obtienes {PACK_RATE * 100}% OFF en todo tu pedido.
+            </p>
+          )}
+          {t.packApplied && <p className="text-[11px] font-bold text-brand-blue bg-brand-cyan/10 rounded-lg px-2.5 py-1.5">🎉 Pack {PACK_MIN_PAIRS}+ pares activado: ahorras {formatCLP(t.descuentoPack15)}</p>}
+
+          <button type="button" onClick={() => setShowDetail(!showDetail)} aria-expanded={showDetail} className="text-xs font-bold text-brand-blue inline-flex items-center gap-1">
+            <ChevronDown size={14} className={`transition-transform ${showDetail ? 'rotate-180' : ''}`} /> {showDetail ? 'Ocultar detalle por par' : 'Referencia y extras por par'}
+          </button>
+          {showDetail && (
+            <ul className="space-y-2 animate-fade-up">
+              {cart.map((p) => (
+                <li key={p.id} className="rounded-xl bg-brand-bg p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-brand-blue">Par {indexOf(p.id)} · {matOf(p.service).label}</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-black text-brand-navy">{formatCLP(pairPrice(p))}</span>
+                      <button onClick={() => setCart(cart.filter((x) => x.id !== p.id))} className="p-1 rounded-full text-slate-400 hover:text-red-500 hover:bg-red-50" aria-label={`Quitar par ${indexOf(p.id)}`}><X size={15} /></button>
+                    </div>
+                  </div>
+                  <input className="input py-1.5 mt-1.5 text-sm" placeholder='Referencia (opcional), ej. "Air Force 1 blancas"' maxLength={60}
+                    value={p.note} onChange={(e) => setNote(p.id, e.target.value)} />
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {EXTRA_IDS.map((e) => {
+                      const on = p.extras.includes(e);
+                      return (
+                        <button key={e} type="button" onClick={() => toggleExtra(p.id, e)} aria-pressed={on}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${on ? 'bg-brand-amber border-brand-amber text-brand-navy' : 'bg-white border-slate-200 text-slate-600'}`}>
+                          {on && <Check size={11} strokeWidth={3} />} {extraShort(e)} +{formatCLP(EXTRAS[e].price)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="pt-1 border-t border-slate-100"><PriceBreakdown p={t} compact /></div>
         </div>
       )}
     </div>
