@@ -58,6 +58,20 @@ const extraShort = (e: ExtraId) => EXTRA_SHORT[e] ?? EXTRAS[e].name.split(' / ')
 const sig = (p: CartPair) => `${p.service}|${[...p.extras].sort().join(',')}`;
 
 /** Foto de referencia del material, con respaldo limpio si aún no se sube a public/materials/ */
+/** Miniatura del cuadrito de material: misma foto local del panel; si falta, vuelve al ícono */
+function MaterialThumb({ m, on }: { m: (typeof MATERIALS)[number]; on: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const Icon = m.icon;
+  return (
+    <span className={`block w-full aspect-[4/3] rounded-xl overflow-hidden ring-2 transition ${on ? 'ring-brand-blue' : 'ring-transparent'}`}>
+      {failed
+        ? <span className={`w-full h-full grid place-items-center ${on ? 'bg-brand-blue text-white' : 'bg-brand-cyan/15 text-brand-blue'}`}><Icon size={22} /></span>
+        : <img src={`${import.meta.env.BASE_URL}${m.img}`} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false}
+            onError={() => setFailed(true)} className="w-full h-full object-cover bg-brand-bg" />}
+    </span>
+  );
+}
+
 function MaterialPhoto({ m }: { m: (typeof MATERIALS)[number] }) {
   const [failed, setFailed] = useState(false);
   const Icon = m.icon;
@@ -120,13 +134,12 @@ export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, re
         {MATERIALS.map((x) => {
           const on = sel === x.id;
           const n = cart.filter((p) => p.service === x.id).length;
-          const Icon = x.icon;
           return (
             <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => choose(x.id)}
               aria-label={`${x.label}, ${formatCLP(SERVICES[x.id].price)}${n ? `, ${n} en tu pedido` : ''}`}
-              className={`relative rounded-2xl border-2 p-2.5 pt-3 text-center transition active:scale-95 ${on ? 'border-brand-blue bg-brand-blue/5 shadow-md' : 'border-slate-200 bg-white hover:border-brand-cyan/60'}`}>
+              className={`relative rounded-2xl border-2 p-1.5 pb-2 text-center transition active:scale-95 ${on ? 'border-brand-blue bg-brand-blue/5 shadow-md' : 'border-slate-200 bg-white hover:border-brand-cyan/60'}`}>
               {n > 0 && <span className="absolute -top-2 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-brand-blue text-white text-[11px] font-black grid place-items-center shadow">{n}</span>}
-              <span className={`mx-auto w-10 h-10 rounded-xl grid place-items-center ${on ? 'bg-brand-blue text-white' : 'bg-brand-cyan/15 text-brand-blue'}`}><Icon size={20} /></span>
+              <MaterialThumb m={x} on={on} />
               <span className="block text-[12px] font-bold text-brand-navy leading-tight mt-1.5">{x.label}</span>
               <span className="block text-[13px] font-black text-brand-blue mt-0.5">{formatCLP(SERVICES[x.id].price)}</span>
             </button>
