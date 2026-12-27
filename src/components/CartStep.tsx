@@ -74,7 +74,7 @@ function MaterialPhoto({ m }: { m: (typeof MATERIALS)[number] }) {
   );
 }
 
-export default function CartStep({ cart, setCart, maxPairs, dailyCapacity, date, onOpenDate, redeemLoyalty = false }: Props) {
+export default function CartStep({ cart, setCart, maxPairs, date, onOpenDate, redeemLoyalty = false }: Props) {
   const atMax = cart.length >= maxPairs;
   const { settings } = useAppState();
   const t = calculateOrderPricing(cart, redeemLoyalty, settings);
@@ -112,7 +112,7 @@ export default function CartStep({ cart, setCart, maxPairs, dailyCapacity, date,
     <div className="space-y-4 animate-fade-up">
       <div>
         <h3 className="font-extrabold text-brand-navy text-[17px] leading-tight">¿De qué material son tus zapatillas?</h3>
-        <p className="text-xs text-slate-500 mt-0.5">Toca un material para ver el proceso, los extras y agregar tu par. Máximo {dailyCapacity} {dailyCapacity === 1 ? 'par' : 'pares'} por día de limpieza.</p>
+        <p className="text-xs text-slate-500 mt-0.5">Toca un material para ver el proceso, los extras y agregar tu par. Puedes sumar varios pares de distintos materiales.</p>
       </div>
 
       {/* 3 cuadritos */}
@@ -177,7 +177,7 @@ export default function CartStep({ cart, setCart, maxPairs, dailyCapacity, date,
             {date
               ? <>Alcanzaste los <b>{maxPairs} cupo{maxPairs !== 1 ? 's' : ''} libre{maxPairs !== 1 ? 's' : ''}</b> del {formatLong(date)}. Para agregar más pares, ajusta la cantidad o{' '}
                 <button type="button" onClick={onOpenDate} className="font-bold underline text-brand-blue">cambia de fecha en el bloque 2</button>.</>
-              : <>Llegaste al máximo de <b>{dailyCapacity} pares</b> por día de limpieza.</>}
+              : <>Llegaste al máximo de <b>{maxPairs} pares</b> por reserva.</>}
           </p>
         </div>
       )}

@@ -4,12 +4,12 @@ import { PACK_MIN_PAIRS, PACK_RATE } from '../lib/catalog';
 import { Modal } from './ui';
 
 /** Guía breve "¿Cómo agendar?" (acordeón compacto, cerrado por defecto para no alargar el scroll) */
-export default function HowToBook({ dailyCapacity, onStart }: { dailyCapacity: number; onStart: () => void }) {
+export default function HowToBook({ onStart }: { dailyCapacity?: number; onStart: () => void }) {
   const [open, setOpen] = useState(false);
   const steps: { icon: typeof ShoppingBag; title: string; body: ReactNode }[] = [
     {
       icon: ShoppingBag, title: 'Elige tu servicio',
-      body: <>En el <b>Bloque 1</b> suma pares con <b>+</b>, o toca <b>“Quiero este servicio”</b> en Últimos resultados. Pack {PACK_MIN_PAIRS}+ pares = <b>{Math.round(PACK_RATE * 100)}% OFF</b> · máximo {dailyCapacity} pares por día.</>,
+      body: <>En el <b>Bloque 1</b> suma pares con <b>+</b>, o toca <b>“Quiero este servicio”</b> en Últimos resultados. Pack {PACK_MIN_PAIRS}+ pares = <b>{Math.round(PACK_RATE * 100)}% OFF</b>. Los cupos de cada día los ves en Fecha y Horarios.</>,
     },
     { icon: ReceiptText, title: 'Revisa tu total', body: <>Míralo en la barra de abajo y toca <b>“Ver resumen →”</b>.</> },
     {

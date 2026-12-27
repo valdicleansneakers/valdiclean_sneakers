@@ -50,6 +50,9 @@ function Block({ id, title, icon: I, summary, done, open, onToggle, children, in
   );
 }
 
+/** tope de seguridad por reserva (no por día); la disponibilidad diaria la controla el calendario */
+const MAX_PAIRS_PER_ORDER = 20;
+
 export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   const state = useAppState();
   const [open, setOpen] = useState<Set<BlockId>>(() => new Set<BlockId>([1]));
@@ -108,7 +111,8 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   /* ---------- cálculos y validación ---------- */
   const redeem = redeemLoyalty && !!customer && customer.freeCredits > 0;
   const totals = calculateOrderPricing(cart, redeem, state.settings);
-  const maxPairs = date ? Math.min(dailyCapacity, freeOn(state, date)) : dailyCapacity;
+  // el carrito no se limita por día: los cupos los decide el calendario (tope de Ajustes por día de limpieza)
+  const maxPairs = date ? freeOn(state, date) : MAX_PAIRS_PER_ORDER;
   const freeOnDate = date ? freeOn(state, date) : dailyCapacity;
   const dateFits = !!date && dayAvailability(state, date, Math.max(1, cart.length)) === 'available';
 
@@ -137,7 +141,7 @@ export default function BookingFlow({ onTrack }: { onTrack?: () => void }) {
   /* ---------- pre-cargar desde "Últimos resultados" ---------- */
   const pickResult = (r: ResultCase) => {
     if (cart.length >= maxPairs) {
-      setToast({ msg: date ? `El ${formatShort(date)} no tiene más cupos. Cambia la fecha en el bloque 2.` : `Máximo ${dailyCapacity} pares por día.`, kind: 'error' });
+      setToast({ msg: date ? `El ${formatShort(date)} no tiene más cupos. Cambia la fecha en el bloque 2.` : `Máximo ${MAX_PAIRS_PER_ORDER} pares por reserva.`, kind: 'error' });
       return;
     }
     setCart([...cart, { id: uid(), service: r.service, extras: [...r.extras], note: r.title }]);
