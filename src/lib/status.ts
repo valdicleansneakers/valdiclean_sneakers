@@ -1,23 +1,28 @@
+import { agreedTimeOf, balanceOf, paidOf } from './payment';
 import type { Order, OrderStatus, Settings } from '../types';
 import { pointLabel } from './catalog';
-import { formatLong } from './format';
+import { formatCLP, formatLong } from './format';
 
 /** Orden de las etapas en la barra de progreso (atrasado y cancelado no son etapas) */
 export const STATUS_FLOW: OrderStatus[] = ['agendado', 'avanzando', 'limpiando', 'listo', 'entregado'];
 /** Estados elegibles en el panel (1 toque) */
 export const STATUS_CHOICES: OrderStatus[] = ['agendado', 'atrasado', 'avanzando', 'limpiando', 'listo', 'entregado'];
 
+/**
+ * El estado interno sigue llamándose 'avanzando' (así está guardado en Supabase y en pedidos antiguos),
+ * pero se muestra siempre como "Recibido": no hace falta migrar la base de datos.
+ */
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   agendado: 'Agendado · Pendiente de recepción',
   atrasado: 'Atrasado',
-  avanzando: 'Avanzando',
+  avanzando: 'Recibido en taller',
   limpiando: 'Limpiando',
   listo: 'Listo para entrega',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 };
 export const STATUS_SHORT: Record<OrderStatus, string> = {
-  agendado: 'Agendado', atrasado: 'Atrasado', avanzando: 'Avanzando', limpiando: 'Limpiando',
+  agendado: 'Agendado', atrasado: 'Atrasado', avanzando: 'Recibido', limpiando: 'Limpiando',
   listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado',
 };
 
@@ -76,12 +81,19 @@ export function trackingUrl(settings: Pick<Settings, 'publicUrl'>, orderId: stri
 export function statusMessage(o: Order, settings: Pick<Settings, 'publicUrl'>, note?: string): string {
   const name = o.customerName.trim().split(/\s+/)[0] || '';
   const n = (note ?? o.statusNote ?? '').trim();
+  const hora = agreedTimeOf(o);
   const cita = (date: string, slot: string, point: string) => [
     `📅 ${cap(formatLong(date))}`,
     `🕒 Tramo: ${slot}`,
+    ...(hora ? [`⏰ Hora acordada: ${hora}`] : []),
     `📍 ${pointLabel(point)}`,
   ];
-  const ASK = '¿A qué hora exacta crees llegar dentro del tramo? Respóndenos para coordinar 🙌';
+  // con hora ya acordada no se vuelve a preguntar
+  const ASK = hora
+    ? 'Te esperamos a esa hora 🙌 Si algo cambia, avísanos por aquí.'
+    : '¿A qué hora exacta crees llegar dentro del tramo? Respóndenos para coordinar 🙌';
+  const saldo = balanceOf(o), abono = paidOf(o);
+  const pago = saldo > 0 ? [`💳 Saldo a pagar al retirar: ${formatCLP(saldo)}${abono > 0 ? ` (abonaste ${formatCLP(abono)})` : ''}`] : [];
 
   const lines: string[] = [`Hola${name ? ` ${name}` : ''} 👋, te escribimos de Valdiclean Sneakers.`];
   switch (o.status) {
@@ -92,10 +104,10 @@ export function statusMessage(o: Order, settings: Pick<Settings, 'publicUrl'>, n
       lines.push(`Tu orden ${o.id} viene con un pequeño atraso ⏳.${n ? ` ${n}.` : ''}`, 'La entrega queda para:', ...cita(o.deliveryDate, o.deliverySlot, o.deliveryPoint), '', ASK);
       break;
     case 'listo':
-      lines.push(`¡Tu orden ${o.id} está lista para entrega! 🎉 Te esperamos:`, ...cita(o.deliveryDate, o.deliverySlot, o.deliveryPoint), '', ASK);
+      lines.push(`¡Tu orden ${o.id} está lista para entrega! 🎉 Te esperamos:`, ...cita(o.deliveryDate, o.deliverySlot, o.deliveryPoint), ...pago, '', ASK);
       break;
     case 'avanzando':
-      lines.push(`Ya recibimos tus zapatillas de la orden ${o.id} y están avanzando 👟.`);
+      lines.push(`¡Recibido! 👟 Ya tenemos tus zapatillas de la orden ${o.id} en el taller. Te avisaremos cuando pasen a limpieza.`);
       break;
     case 'limpiando':
       lines.push(`Tus zapatillas de la orden ${o.id} están en limpieza 🧼✨.`);
