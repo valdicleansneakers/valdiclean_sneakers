@@ -51,10 +51,25 @@ ok(/día cerrado/.test(L.scheduleIssue({ ...settings, overrides: { '2027-01-04':
 // estados
 const late = order({ status: 'atrasado', statusHistory: [{ status: 'agendado', at: 'a' }, { status: 'limpiando', at: 'b' }, { status: 'atrasado', at: 'c', note: 'Se atrasa 1 día por secado lento' }] });
 ok(L.progressStage(late) === 'limpiando' && L.lastUpdate(late) === 'c', 'atrasado: la barra queda en la última etapa alcanzada (Limpiando)');
-ok(L.STATUS_COLOR.avanzando.bg === '#29B6D6' && L.STATUS_COLOR.limpiando.bg === '#1B6EC2' && L.STATUS_COLOR.listo.bg === '#F5B727', 'colores: Avanzando #29B6D6, Limpiando #1B6EC2, Listo #F5B727');
+ok(L.STATUS_COLOR.avanzando.bg === '#29B6D6' && L.STATUS_COLOR.limpiando.bg === '#1B6EC2' && L.STATUS_COLOR.listo.bg === '#F5B727', 'colores: Recibido #29B6D6, Limpiando #1B6EC2, Listo #F5B727');
 ok(L.trackingUrl(settings, 'VC-2027-0001') === 'https://valdiclean.cl/?orden=VC-2027-0001', 'link de seguimiento con ?orden=');
 const msg = L.statusMessage({ ...late, statusNote: 'Se atrasa 1 día por secado lento' }, settings);
 ok(/atraso/.test(msg) && /secado lento/.test(msg) && /Sigue tu pedido: https:\/\/valdiclean\.cl\/\?orden=VC-2027-0001/.test(msg), 'mensaje "Atrasado" con nota y link de seguimiento');
+
+const ag = L.statusMessage(order({ status: 'agendado' }), settings);
+ok(/^Hola \S+ 👋/.test(ag) && /VC-2027-0001/.test(ag) && /Tramo: 17:00 – 20:00/.test(ag) && /📍/.test(ag) && /hora exacta crees llegar dentro del tramo/.test(ag), 'Agendado: saludo, código, fecha, tramo, punto y pregunta de hora exacta');
+const li = L.statusMessage(order({ status: 'listo' }), settings);
+ok(/lista para entrega/.test(li) && /hora exacta/.test(li) && /Sigue tu pedido: https:\/\/valdiclean\.cl\/\?orden=/.test(li), 'Listo: entrega con pregunta de hora exacta y link');
+ok(/hora exacta/.test(msg) && /La entrega queda para/.test(msg), 'Atrasado: nueva entrega y pregunta de hora exacta');
+ok(!/hora exacta/.test(L.statusMessage(order({ status: 'limpiando' }), settings)), 'Limpiando: sin pregunta de hora (no hay cita)');
+ok(L.trackingUrl({ publicUrl: '' }, 'VC-2027-0001') === 'https://valdiclean-sneakers.vercel.app/?orden=VC-2027-0001', 'sin URL configurada (APK/vista previa) usa valdiclean-sneakers.vercel.app');
+
+const conHora = L.statusMessage(order({ status: 'listo', total: 30000, paidAmount: 10000, agreedTime: '18:30', agreedFor: 'entrega' }), settings);
+ok(/Hora acordada: 18:30/.test(conHora) && !/hora exacta crees/.test(conHora) && /Te esperamos a esa hora/.test(conHora), 'con hora acordada: la muestra y no vuelve a preguntar');
+ok(/Saldo a pagar al retirar: \$20\.000 \(abonaste \$10\.000\)/.test(conHora), 'Listo: saldo por cobrar descontando el abono');
+const vieja = L.statusMessage(order({ status: 'listo', agreedTime: '10:00', agreedFor: 'recepcion' }), settings);
+ok(!/Hora acordada/.test(vieja) && /hora exacta crees/.test(vieja), 'la hora acordada de la recepción no se repite en la entrega');
+ok(!/Saldo a pagar/.test(L.statusMessage(order({ status: 'listo', paid: true }), settings)), 'pagado completo: sin línea de saldo');
 
 // teléfonos chilenos en distintos formatos (regresión: con espacios se rechazaban)
 const phones = ['9 8765 4321', '+56 9 8765 4321', '+56 9 8765-4321', '987654321', '56987654321'];
