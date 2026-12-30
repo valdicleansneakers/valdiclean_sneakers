@@ -55,7 +55,7 @@ Las imágenes de ejemplo están en `public/resultados/caso-N-antes.svg` / `caso-
 Las fotos subidas desde el panel se guardan en el dispositivo (como el resto de los datos). Si el espacio se llena, la app avisa y no guarda; elimina casos antiguos o exporta un respaldo.
 
 ## Seguimiento de pedidos y horarios
-- **Estados:** Agendado / Pendiente de recepción → Avanzando (#29B6D6) → Limpiando (#1B6EC2) → Listo para entrega (#F5B727) → Entregado, más **Atrasado** (exige una nota para el cliente) y Cancelado. Cada cambio queda en `statusHistory` con fecha y hora.
+- **Estados:** Agendado / Pendiente de recepción → Recibido (#29B6D6; interno `avanzando`) → Limpiando (#1B6EC2) → Listo para entrega (#F5B727) → Entregado, más **Atrasado** (exige una nota para el cliente) y Cancelado. Cada cambio queda en `statusHistory` con fecha y hora.
 - **Panel → Pedidos:** estado en 1 toque, nota para el cliente, historial y **Avisar por WhatsApp** (o copiar aviso + abrir Instagram si el cliente no dejó teléfono) con el link de seguimiento.
 - **Sigue tu pedido** (botón en la home, link `?orden=VC-2026-XXXX` en el PDF/QR, WhatsApp e Instagram): búsqueda por N° de orden, WhatsApp o @instagram; barra de progreso, etapa, última actualización, pares/extras y punto + horario de entrega. Configura la **URL pública** en Ajustes (obligatoria en el APK).
 - **Panel → Horarios:** grilla lunes–domingo (Activo/Cerrado), bloques de recepción (T-1) y entrega (T+1) con botón para copiar, plantillas 17:00–20:00 / 09:00–12:00 / 14:00–17:00, punto por defecto por día, **Semana de internado** (17:00–21:00 en 1 clic), tope opcional por bloque (pares u órdenes) y **excepciones por fecha** (día libre o franja especial).
